@@ -22,7 +22,7 @@ You want to learn how an AI SDLC works and give teams a path they can adopt. `sw
 4. Security, code and UI/UX reviewers run in parallel on the same commit. UI/UX runs only if UI files changed.
 5. Any blocking finding goes back to the builder. Every new commit voids earlier verdicts. **Maximum 3 rounds**, then escalate.
 6. The approver checks each acceptance criterion against the diff and verdicts. It can pass or escalate, never overrule a failed check.
-7. A gate script opens the PR with the spec and verdicts attached, waits for CI and merges that exact commit, or labels the PR `needs-human` with the reason.
+7. A gate script decides `would merge` or `needs human`. With pull requests on, the PR is opened with the spec and verdicts attached, CI is waited for, and a PR that needs a person is labelled `needs-human`. At level 2 a person merges. `gate.py` never merges.
 
 Other commands: `/swfactory:init` (set up a repo), `/swfactory:approve <id>` (approve a spec), `/swfactory:status`, `/swfactory:stop`. Only a person can invoke them. The `swfactory:` prefix comes from shipping it as a plugin.
 
@@ -104,7 +104,7 @@ Agents ask for a tier, and each team maps the tiers to models. Starting points a
 An LLM saying “approved” is not a control. The merge is decided by a script:
 
 - Each reviewer returns JSON: `pass`, `changes` or `escalate`, with findings by file and line. A hook saves it with the commit SHA, so the orchestrator does not retype verdicts.
-- The gate merges only if every required verdict is `pass` for the current SHA, local checks and CI are green, and no escalation rule fired.
+- The gate reports `would merge` only if every required verdict is `pass` for the current SHA, local checks are green and no escalation rule fired. It never merges. CI is checked separately, when the PR is opened and again at any merge.
 - Hooks block agents from pushing to `main`, running `gh pr merge` directly, or editing the verdicts and factory config. These are guardrails that a determined shell command could get around.
 - The hard boundary is a GitHub ruleset on `main` requiring a PR and the CI check from GitHub Actions. On private repos this [needs GitHub Pro or higher](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
 - GitHub enforces CI only. It cannot verify that the AI reviews really happened.
@@ -117,7 +117,7 @@ An LLM saying “approved” is not a control. The merge is decided by a script:
 - Tests were deleted or weakened
 - 3 rounds are used up, or any agent says it is unsure
 
-For an escalated PR, you review and merge it yourself in GitHub.
+For an escalated PR, you review and merge it yourself in GitHub. No interface offers an override.
 
 Teams can add protected paths and tighten limits in their config. The shipped gate will not let config remove the built-in escalation rules.
 
@@ -184,11 +184,45 @@ The planted defects for testing the factory live on a separate branch.
 Crewboard is a separate repo and an optional UI that works only through swfactory. swfactory keeps working fully without it. Build step 4 adds what a UI needs:
 
 - **Read:** one versioned status file per task (state, round, risk, branch, commit, verdicts, check results, changed lines, escalation reasons, PR link) and an append-only event log (time, task, actor, model, commit, action, result). Scripts and hooks write them, not agents. Writes are atomic, with no secrets or raw command output.
-- **Control:** one versioned way to start, approve, send back, answer, stop and merge, with clear refusal reasons. Actions pass the same checks as terminal commands, and merge goes only through `gate.py`. Agents must not be able to approve or merge through it.
+- **Control:** one versioned way to start, approve, send back, answer, stop and merge, with clear refusal reasons. Actions pass the same checks as terminal commands, and merge follows the rules below. Agents must not be able to approve or merge through it.
 - **One session per task:** a lock that names who holds the task.
 - **Versions:** swfactory reports its version and the control interface version, so a UI can refuse one that is too old or too new.
 - **Prove first:** show that another program can start a command, receive questions and permission requests, answer them and stop the run. If it cannot, record the options before building.
 - **Deliverables:** JSON Schemas in `core/`, a page in `docs/`, an example for each state, and tests. The gate never decides from status files or the event log.
+
+### Merging from the interface (level 2)
+
+A person can merge through the control interface. `gate.py` still never merges; the merge is a separate step.
+
+- At the moment of merge, `gate.py` is run again and GitHub is checked live. Nothing is decided from `result.json` or a status file.
+- All of these must hold:
+  - the gate says `would merge` for the exact commit;
+  - CI (the `checks` job) passed on that commit;
+  - the pull request is open and its head is that commit;
+  - the base branch on GitHub is still at the commit the build started from.
+- It merges with `gh pr merge --match-head-commit <commit>`, so a late push makes it fail.
+- If `"pr"` is not `true` (no pull request or CI), it refuses and says why.
+- Escalated changes are merged by hand on GitHub. The interface has no override.
+
+`--match-head-commit` pins the head, not the base. To stop the base moving between the check and the merge, the ruleset must also require the branch to be up to date.
+
+### Keeping agents out of the merge
+
+Proposed layers:
+
+1. **The merge action refuses an agent.** It calls `agent_session()` in `common.py` first, which refuses if `CLAUDECODE` or `CLAUDE_CODE_SESSION_ID` is set, if a parent process is `claude`, or if the parents cannot be read. A UI started from inside Claude Code is refused too.
+2. **The guard blocks the command.** `gh pr merge`, the merge API through `gh` or `curl`, inline code or a named script file that contains a merge, and commands that drop the marker variables.
+
+Both can be got round by an agent that sets out to:
+
+- A detached process with the variables removed, from inside a script, looks like neither sign.
+- The guard does not see a merge in a script that builds the words from pieces, imports it, or is reached through `make`, a pipe into a shell or `python -m`.
+- An agent can call GitHub itself: it runs as you, with your credentials.
+- The merge trusts the local approval and verdict files, which a script can write.
+
+The only hard stop is on GitHub: agents run under a separate identity that cannot merge alone, and the ruleset requires an approving review from you. That needs a second account or a GitHub App, keeping your own credentials out of the agents' reach. It is not part of step 4; without it, "agents cannot merge" means "agents do not merge by accident".
+
+Tests are in `tests/test_hooks.py`. The merge action, and its tests for each condition above, are built in step 4.
 
 **Metrics recorded in step 4.** Five measures, inspired by DORA and SPACE, shown per repo and never used to rank people:
 
@@ -196,7 +230,7 @@ Crewboard is a separate repo and an optional UI that works only through swfactor
 | --- | --- | --- |
 | Lead time | Spec approval to merge, split into agent time and waiting on a person | A time for each stage, and the merge time from GitHub |
 | Escaped defects | Merged changes later reverted or fixed | A `fixes: <task id>` field in the spec, and reverts from git |
-| Gate agreement | Share of merges where the person agreed with the gate | A yes or no at merge; no answer is shown as not answered |
+| Gate agreement | Share of merges and send backs where the person agreed with the gate | "Do you agree with the gate's result?" at merge and at send back. Hand merges and closed pull requests, read from GitHub, are not answered |
 | First-round pass rate | Tasks that passed in round 1, with rounds used | Every round result |
 | Escalation rate | Tasks that needed a person, with the top reasons | Every gate result, not only the latest |
 

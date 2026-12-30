@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Guardrails for agents in a factory repository. Exit 2 blocks the tool call.
 
-This is a safety net against mistakes, not a security barrier: it reads the command text, so a
-script (python3 -c), a git alias saved in config or a target held in a shell variable gets through.
+This is a safety net against mistakes, not a security barrier: it reads the command text and the
+scripts a command names. A push from a script, a merge that a script builds from pieces or imports
+from elsewhere, a git alias saved in config or a target held in a shell variable gets through.
 The hard boundary is a ruleset on main.
 """
 import json
@@ -19,6 +20,11 @@ PROTECTED = (r"(factory\.config\.json|\.factory/[^\s'\"]*(approval\.json|run\.js
              r"|\b(security|code|ux|approver|checks)\.json)")
 SPEC = r"\.factory/[^\s'\"]*spec\.md"
 SHELLS = {"sh", "bash", "zsh", "dash"}
+# A pull request merge, written as a command, an argument list or an API call.
+MERGES = re.compile(r"\bgh\W+pr\W+merge\b|/pulls/[^\s'\"]*/merge\b|\bmergePullRequest\b")
+INTERPRETER = re.compile(r"python[\d.]*|node|source|sh|bash|zsh|dash")
+INLINE_CODE = re.compile(r"\b(python[\d.]*|node)\b[^\n]*(\s-[ce]\b|<<)")
+UNMARKS = re.compile(r"(\bunset\b|\s-u)\s+CLAUDE(CODE|_CODE_SESSION_ID)\b|\bCLAUDE(CODE|_CODE_SESSION_ID)=")
 WRITERS = {"rm", "mv", "cp", "tee", "truncate", "ln", "touch", "chmod", "dd", "rsync", "install"}
 
 
@@ -32,6 +38,28 @@ def words(segment):
 def calls(parts, program):
     """The arguments after each use of a program, however its path is written."""
     return [parts[i + 1:] for i, part in enumerate(parts) if Path(part).name == program]
+
+
+def merges_in_a_script(parts, cwd):
+    """Whether the command runs a readable script file that merges a pull request."""
+    for i, part in enumerate(parts):
+        if i == 0 and part == ".":
+            targets = parts[1:2]
+        elif INTERPRETER.fullmatch(Path(part).name):
+            targets = parts[i + 1:]
+        elif i == 0 and "/" in part:
+            targets = [part]
+        else:
+            continue
+        for target in targets:
+            script = Path(cwd) / target
+            try:
+                if script.is_file() and script.stat().st_size < 1_000_000:
+                    if MERGES.search(script.read_text(encoding="utf-8", errors="replace")):
+                        return True
+            except OSError:
+                pass
+    return False
 
 
 def nested_commands(command):
@@ -80,6 +108,10 @@ def pushes_to_main(after_git, cwd):
 
 
 def bash_problem(command, cwd):
+    if UNMARKS.search(command):
+        return "agents may not hide that they are agents"
+    if INLINE_CODE.search(command) and MERGES.search(command):
+        return "agents may not merge"
     for segment in re.split(r"&&|\|\||[;\n|]", command):
         # Redirections and a trailing & are not arguments.
         parts = words(re.sub(r"(\d*|&)>>?(&\d+|\s*[^\s]+)|<\s*[^\s]+|&\s*$", " ", segment).strip().strip("()"))
@@ -89,6 +121,10 @@ def bash_problem(command, cwd):
             cwd = Path(cwd) / parts[1]
         if any(pushes_to_main(args, cwd) for args in calls(parts, "git")):
             return "agents may not push to main"
+        if merges_in_a_script(parts, cwd):
+            return "agents may not merge"
+        if any(Path(part).name in ("curl", "wget") for part in parts) and MERGES.search(segment):
+            return "agents may not merge"
         for args in calls(parts, "gh"):
             rest = " ".join(args)
             if re.match(r"pr\s+merge\b", rest) or re.match(r"api\b.*(/merge\b|/merges\b|rulesets|/protection)", rest):
