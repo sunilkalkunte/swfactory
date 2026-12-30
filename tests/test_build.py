@@ -22,5 +22,12 @@ class Build(unittest.TestCase):
                             pass
 
 
+    def test_the_marketplace_points_at_the_built_plugin(self):
+        market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text())
+        plugin = json.loads((ROOT / "plugin" / ".claude-plugin" / "plugin.json").read_text())
+        [entry] = market["plugins"]
+        self.assertEqual((entry["name"], ROOT / entry["source"]), (plugin["name"], ROOT / "plugin"))
+
+
 if __name__ == "__main__":
     unittest.main()

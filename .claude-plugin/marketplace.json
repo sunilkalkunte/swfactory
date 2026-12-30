@@ -1,0 +1,12 @@
+{
+  "name": "swfactory",
+  "description": "A small software factory: spec, approval, build, independent reviews and a merge gate.",
+  "owner": { "name": "sunilkalkunte" },
+  "plugins": [
+    {
+      "name": "swfactory",
+      "source": "./plugin",
+      "description": "Takes a requirement to a reviewed change: spec, approval, build, independent reviews and a fix loop."
+    }
+  ]
+}

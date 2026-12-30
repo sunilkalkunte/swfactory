@@ -51,6 +51,7 @@ def generate():
         files[f"agents/{name}.md"] = agent_file(name, settings, config["tiers"])
     for path in sorted((CORE / "scripts").glob("*.py")) + sorted((ADAPTER / "hooks").glob("*.py")):
         files[f"scripts/{path.name}"] = read(path)
+    files["README.md"] = read(ADAPTER / "README.md")
     files["hooks/hooks.json"] = read(ADAPTER / "hooks" / "hooks.json")
     files["templates/factory-ci.yml"] = read(CORE / "templates" / "factory-ci.yml")
     for path in sorted((ADAPTER / "skills").glob("*/SKILL.md")):
