@@ -199,6 +199,27 @@ class OpenToTheNetwork(PreviewTest):
         self.assertNotIn("Test link:", done.stdout)
 
 
+class PullRequestBody(ReadyTest):
+    config = {"commands": {"test": "true"}, "pr": True, "preview": "serve {port}"}
+
+    def test_holds_no_path_from_this_machine(self):
+        origin = self.temp / "origin.git"
+        self.git("init", "-q", "--bare", str(origin))
+        self.git("remote", "add", "origin", str(origin))
+        self.write("bin/gh", '#!/bin/sh\ncase "$*" in\n'
+                   '  "pr view"*headRefOid*) printf \'{"url":"u","headRefOid":"%s"}\' "$(git rev-parse HEAD)";;\n'
+                   '  "pr view"*) echo \'{"url":"u"}\';;\nesac\n', base=self.temp)
+        (self.temp / "bin" / "gh").chmod(0o755)
+        self.env["PATH"] = f"{self.temp / 'bin'}:{self.env['PATH']}"
+        self.pass_all(self.built())
+        done = self.script("publish.py", "001-x")
+        self.assertIn("preview.py", done.stdout, done.stderr)
+        body = (self.run_dir / "pr-body.md").read_text()
+        self.assertIn("- Test: ready", body)
+        for private in ("preview.py", str(SCRIPTS), str(self.temp)):
+            self.assertNotIn(private, body)
+
+
 class AppThatStops(PreviewTest):
     config = {"commands": {"test": "true"}, "preview": "test -t 1 && echo {port}"}
 

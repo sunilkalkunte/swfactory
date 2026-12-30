@@ -100,19 +100,21 @@ def parse_verdict_data(saved, reviewer):
     return parse_verdict(json.dumps(saved), reviewer) if saved else None
 
 
-def testing(result):
+def testing(result, public=False):
     test = result["test"]
     if not test["ready"]:
         return "not ready. " + "; ".join(test["why_not"])
     if not test["preview"]:
         return "reviewed and ready, but the config has no preview command, so there is no link"
+    if public:
+        return "ready"  # the command holds a path on this machine, which names the person
     script = Path(__file__).resolve().with_name("preview.py")
     return f"ready. Start the link with: python3 {shlex.quote(str(script))} {result['id']}"
 
 
-def report(result):
+def report(result, public=False):
     lines = [f"# {result['id']}: {result['result']}", "", f"- Commit: {result['sha']}",
-             f"- Rounds used: {result['round']}", f"- CI: {result['ci']}", f"- Test: {testing(result)}",
+             f"- Rounds used: {result['round']}", f"- CI: {result['ci']}", f"- Test: {testing(result, public)}",
              "", "## Verdicts", ""]
     lines += [f"- {name}: {verdict}" for name, verdict in result["verdicts"].items()] or ["- none"]
     lines += ["", "## Reasons a person must decide", ""]

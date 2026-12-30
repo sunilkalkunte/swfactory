@@ -27,7 +27,7 @@ def gh(cwd, *args, check=True):
 def body(run, result):
     spec = (run / "spec.md").read_text(encoding="utf-8")
     folder = rounds(run)[-1][1]
-    parts = [report(result), "## Spec", "", spec, "## Verdict details"]
+    parts = [report(result, public=True), "## Spec", "", spec, "## Verdict details"]
     for name in result["verdicts"]:
         parts += ["", f"<details><summary>{name}</summary>", "", "```json",
                   (folder / f"{name}.json").read_text(encoding="utf-8").strip(), "```", "</details>"]
