@@ -16,7 +16,7 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(title="Crewboard", lifespan=lifespan)
+app = FastAPI(title="Taskyard", lifespan=lifespan)
 
 
 @app.get("/", response_class=HTMLResponse)

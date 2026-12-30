@@ -3,7 +3,7 @@ import sqlite3
 
 
 def connect():
-    connection = sqlite3.connect(os.environ.get("CREWBOARD_DB", "crewboard.db"))
+    connection = sqlite3.connect(os.environ.get("TASKYARD_DB", "taskyard.db"))
     connection.row_factory = sqlite3.Row
     return connection
 

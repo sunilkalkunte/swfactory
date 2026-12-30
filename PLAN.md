@@ -58,7 +58,7 @@ The builder can also use helpers that are not gate reviewers: `security-guidance
 - `/swfactory:init` detects what is installed, recommends a set and writes it to `factory.config.json`. A run never switches tools on its own.
 - If a configured add-on is missing or fails, the change escalates. It is never skipped.
 - Third-party tools are referenced, not copied into the repo, so their licences stay with them.
-- To check in step 4: whether each command can be called by an agent and can review a local branch before a PR exists.
+- To check in step 5: whether each command can be called by an agent and can review a local branch before a PR exists.
 
 ```json
 "reviewers": {
@@ -179,15 +179,39 @@ The planted defects for testing the factory live on a separate branch.
 - Hooks do nothing in repos that have no `factory.config.json`
 - The README states plainly what the gate does not guarantee
 
+## Status and control for a UI
+
+Crewboard is a separate repo and an optional UI that works only through swfactory. swfactory keeps working fully without it. Build step 4 adds what a UI needs:
+
+- **Read:** one versioned status file per task (state, round, risk, branch, commit, verdicts, check results, changed lines, escalation reasons, PR link) and an append-only event log (time, task, actor, model, commit, action, result). Scripts and hooks write them, not agents. Writes are atomic, with no secrets or raw command output.
+- **Control:** one versioned way to start, approve, send back, answer, stop and merge, with clear refusal reasons. Actions pass the same checks as terminal commands, and merge goes only through `gate.py`. Agents must not be able to approve or merge through it.
+- **One session per task:** a lock that names who holds the task.
+- **Versions:** swfactory reports its version and the control interface version, so a UI can refuse one that is too old or too new.
+- **Prove first:** show that another program can start a command, receive questions and permission requests, answer them and stop the run. If it cannot, record the options before building.
+- **Deliverables:** JSON Schemas in `core/`, a page in `docs/`, an example for each state, and tests. The gate never decides from status files or the event log.
+
+**Metrics recorded in step 4.** Five measures, inspired by DORA and SPACE, shown per repo and never used to rank people:
+
+| Metric | Definition | Step 4 records |
+| --- | --- | --- |
+| Lead time | Spec approval to merge, split into agent time and waiting on a person | A time for each stage, and the merge time from GitHub |
+| Escaped defects | Merged changes later reverted or fixed | A `fixes: <task id>` field in the spec, and reverts from git |
+| Gate agreement | Share of merges where the person agreed with the gate | A yes or no at merge; no answer is shown as not answered |
+| First-round pass rate | Tasks that passed in round 1, with rounds used | Every round result |
+| Escalation rate | Tasks that needed a person, with the top reasons | Every gate result, not only the latest |
+
+These are stand-ins: swfactory sees no deployments or production incidents. With fewer than 10 merged features, show counts instead of percentages.
+
 ## Build order
 
 1. **Repo and skeleton:** core and Claude adapter layout, six agents, spec template. Run one small feature on the demo app with no merge.
 2. **Gate:** check scripts, hooks, `gate.py`, CI file, tests, GitHub ruleset.
 3. **Publish v0.1 for friends, level 2:** built-in reviewers, `init` command, quickstart, licence. Test a clean install on a second machine or fresh user account.
-4. **Add-ons and learning:** reviewer adapters, then use it for 10 features, record the numbers and write the adoption guide.
-5. **v1.0:** turn on level 3, then have one other person or team try it using only the docs.
-6. **Codex adapter:** same core, same demo app, same verification table.
-7. **Later:** browser screenshots for UI review, and a [dynamic workflow](https://code.claude.com/docs/en/workflows) for larger runs. Workflows take no input mid-run, so approval stops stay in the skills.
+4. **Status and control:** versioned status files, event log and control interface, as described above. Prove remote control first.
+5. **Add-ons and learning:** reviewer adapters, then use it for 10 features (Crewboard’s first ones), record the numbers and write the adoption guide.
+6. **v1.0:** turn on level 3, then have one other person or team try it using only the docs.
+7. **Codex adapter:** same core, same demo app, same verification table.
+8. **Later:** browser screenshots for UI review, and a [dynamic workflow](https://code.claude.com/docs/en/workflows) for larger runs. Workflows take no input mid-run, so approval stops stay in the skills.
 
 ## Two things that can catch you out
 
