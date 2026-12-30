@@ -1,0 +1,9 @@
+{
+  "commands": {
+    "test": "python -m pytest -q"
+  },
+  "models": {
+    "strong": "opus",
+    "standard": "sonnet"
+  }
+}

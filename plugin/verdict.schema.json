@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "swfactory verdict",
+  "type": "object",
+  "required": ["reviewer", "sha", "verdict", "summary", "findings"],
+  "additionalProperties": false,
+  "properties": {
+    "reviewer": { "enum": ["security", "code", "ux", "approver"] },
+    "sha": { "type": "string", "description": "The commit that was reviewed" },
+    "verdict": { "enum": ["pass", "changes", "escalate"] },
+    "summary": { "type": "string" },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["severity", "file", "line", "message"],
+        "additionalProperties": false,
+        "properties": {
+          "severity": { "enum": ["blocking", "advisory"] },
+          "file": { "type": "string" },
+          "line": { "type": "integer", "minimum": 0 },
+          "message": { "type": "string" }
+        }
+      }
+    },
+    "criteria": {
+      "type": "array",
+      "description": "Approver only: one entry per acceptance criterion",
+      "items": {
+        "type": "object",
+        "required": ["id", "met", "evidence"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "met": { "type": "boolean" },
+          "evidence": { "type": "string" }
+        }
+      }
+    }
+  }
+}

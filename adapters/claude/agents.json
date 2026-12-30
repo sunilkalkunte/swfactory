@@ -1,0 +1,35 @@
+{
+  "tiers": { "strong": "opus", "standard": "sonnet" },
+  "agents": {
+    "spec-writer": {
+      "description": "Writes a feature spec with numbered acceptance criteria and a risk tier. Used by the swfactory new skill.",
+      "tier": "standard",
+      "tools": ["Read", "Grep", "Glob", "Write"]
+    },
+    "builder": {
+      "description": "Implements an approved spec in a git worktree, tests first. Used by the swfactory build skill.",
+      "tier": "strong",
+      "tools": ["Read", "Grep", "Glob", "Edit", "Write", "Bash"]
+    },
+    "security-reviewer": {
+      "description": "Read-only security review of one commit. Used by the swfactory build skill.",
+      "tier": "strong",
+      "tools": ["Read", "Grep", "Glob"]
+    },
+    "code-reviewer": {
+      "description": "Read-only code review of one commit. Used by the swfactory build skill.",
+      "tier": "standard",
+      "tools": ["Read", "Grep", "Glob"]
+    },
+    "ux-reviewer": {
+      "description": "Read-only usability and accessibility review of one commit. Used by the swfactory build skill.",
+      "tier": "standard",
+      "tools": ["Read", "Grep", "Glob"]
+    },
+    "approver": {
+      "description": "Read-only final check of acceptance criteria and verdicts. Used by the swfactory build skill.",
+      "tier": "strong",
+      "tools": ["Read", "Grep", "Glob"]
+    }
+  }
+}
