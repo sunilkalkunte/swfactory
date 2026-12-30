@@ -44,7 +44,9 @@ def refusals(root, feature, state, sha):
     if result["sha"] != sha or result["result"] != "would merge":
         found.append("the gate does not say would merge for this commit")
     spec = (run / "spec.md").read_text(encoding="utf-8")
-    if not re.search(r"^risk:\s*low\s*$", spec, re.MULTILINE):
+    # The frontmatter only: the requirement is copied into the body word for word and can say anything.
+    frontmatter = spec.split("\n---", 1)[0] if spec.startswith("---\n") else ""
+    if re.findall(r"^risk:(.*)$", frontmatter, re.MULTILINE) != [" low"]:
         found.append("the spec does not say risk: low")
 
     runs = json.loads(gh(worktree, "api", f"repos/{{owner}}/{{repo}}/commits/{sha}/check-runs"))["check_runs"]

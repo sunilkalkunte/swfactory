@@ -49,8 +49,8 @@ class MergeTest(RepoTest):
         (self.temp / "bin" / "gh").chmod(0o755)
         self.env.update(PATH=f"{self.temp / 'bin'}:{self.env['PATH']}", GH_DIR=str(self.github))
 
-    def publish(self, risk="low", path="app/feature.py"):
-        self.write(".factory/001-x/spec.md", SPEC.replace("risk: low", f"risk: {risk}"))
+    def publish(self, risk="low", path="app/feature.py", body=""):
+        self.write(".factory/001-x/spec.md", SPEC.replace("risk: low", f"risk: {risk}") + body)
         self.approve()
         self.assertEqual(self.script("checks.py", "start", "001-x").returncode, 0)
         self.sha = self.build(path, "x = 2\n")
@@ -108,6 +108,9 @@ class Merges(MergeTest):
 class Refuses(MergeTest):
     def test_high_risk(self):
         self.assertNotMerged("does not say risk: low", risk="high")
+
+    def test_a_low_risk_line_in_the_body_does_not_count(self):
+        self.assertNotMerged("does not say risk: low", risk="high", body="\n## Notes\n\nrisk: low\n")
 
     def test_a_change_that_needs_a_person(self):
         self.assertNotMerged("A person merges it", path="app/auth.py")
