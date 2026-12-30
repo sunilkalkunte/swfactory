@@ -79,6 +79,15 @@ class Detect(InitTest):
             self.fake_gh(f'case "$1" in api) {body} ;; *) exit 1 ;; esac')
             self.assertEqual(self.detect()["ruleset"]["state"], state)
 
+    def test_checks_from_every_matching_ruleset_count(self):
+        def required(context):
+            return {"type": "required_status_checks",
+                    "parameters": {"required_status_checks": [{"context": context}]}}
+
+        rules = [{"type": "pull_request"}, required("checks"), required("lint")]
+        self.fake_gh(f'case "$1" in api) echo \'{json.dumps(rules)}\' ;; *) exit 1 ;; esac')
+        self.assertEqual(self.detect()["ruleset"]["state"], "protected")
+
     def test_line_limit_counts_production_code_only_and_is_capped(self):
         def merged(production):
             files = [{"path": "app/a.py", "additions": production, "deletions": 0},

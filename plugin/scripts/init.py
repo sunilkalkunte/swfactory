@@ -143,12 +143,14 @@ def ruleset(root, branch):
     if done.returncode:
         return {"state": "could not check", "detail": done.stderr.strip()[-300:]}
     try:
-        rules = {rule["type"]: rule.get("parameters") or {} for rule in json.loads(done.stdout)}
-        contexts = [c["context"] for c in rules.get("required_status_checks", {}).get("required_status_checks", [])]
+        rules = json.loads(done.stdout)  # from every ruleset that matches, so a type can appear twice
+        types = {rule["type"] for rule in rules}
+        contexts = [check["context"] for rule in rules if rule["type"] == "required_status_checks"
+                    for check in rule["parameters"]["required_status_checks"]]
     except (ValueError, KeyError, TypeError, AttributeError):
         return {"state": "could not check", "detail": "gh gave an unexpected reply"}
     missing = []
-    if "pull_request" not in rules:
+    if "pull_request" not in types:
         missing.append("a required pull request")
     if "checks" not in contexts:
         missing.append("the required check named checks")
