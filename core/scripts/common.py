@@ -21,6 +21,15 @@ PROTECTED = [
     (".github or .claude", r"(^|/)\.(github|claude)/"),
     ("factory config", r"(^|/)factory\.config\.json$"),
 ]
+# Matched against words, so user_email, userEmail and USER-EMAIL all read "user email".
+PERSONAL_FILES = re.compile(r"\b(user|customer|profile|member|employee|patient|contact|pii|gdpr|privacy|consent)s?\b")
+PERSONAL_FIELDS = re.compile(
+    r"\b(?:email|e mail|phone|telephone|mobile (?:number|no)|first ?name|last ?name|full ?name|surname|"
+    r"date of birth|birth ?date|birthday|dob|ssn|social security|passport|national id|aadhaar|tax id|"
+    r"(?:street|home|postal|billing|shipping|mailing|ip) ?address|post ?code|postal code|zip ?code|"
+    r"credit card|card number|iban|bank account|gender|ethnicity|religion|biometric|medical|diagnosis|salary|"
+    r"salaries|latitude|longitude)(?:e?s)?\b"
+)
 MANIFEST = re.compile(
     r"(^|/)(requirements[^/]*\.txt|pyproject\.toml|setup\.(py|cfg)|Pipfile|environment\.ya?ml|package\.json|"
     r"go\.mod|Cargo\.toml|Gemfile|pom\.xml|build\.gradle(\.kts)?)$"
@@ -169,6 +178,27 @@ def ui_changed(files, config):
     return any(UI.search(f["path"]) or matches(f["path"], config.get("ui_paths", [])) for f in files)
 
 
+def as_words(text):
+    """Lower-case words, split at punctuation, digits and changes of case."""
+    text = re.sub(r"([a-z0-9])([A-Z])|([A-Z])(?=[A-Z][a-z])", r"\1\3 \2", text)
+    return " ".join(re.sub(r"[^A-Za-z]+", " ", text).lower().split())
+
+
+def personal_data(worktree, base, path):
+    """Why a changed file looks as if it handles personal data: its name, or a field on a changed line."""
+    name = PERSONAL_FILES.search(as_words(path))
+    if name:
+        return f"the file name says {name.group(0)}"
+    diff = git(worktree, "diff", "--no-renames", "-U0", base, "HEAD", "--", path).splitlines()
+    start = next((i for i, line in enumerate(diff) if line.startswith("@@")), len(diff))
+    for line in diff[start:]:
+        if line.startswith(("+", "-")):
+            field = PERSONAL_FIELDS.search(as_words(line[1:]))
+            if field:
+                return f"a changed line says {field.group(0)}"
+    return None
+
+
 def escalations(worktree, base, config):
     """Why a person must decide, worked out from git alone."""
     files = changes(worktree, base)
@@ -184,6 +214,10 @@ def escalations(worktree, base, config):
         else:
             if matches(path, config.get("protected_paths", [])):
                 reasons.append(f"touches a protected path: {path}")
+        if not (TEST.search(path) or NOT_PRODUCTION.search(path)):
+            why = personal_data(worktree, base, path)
+            if why:
+                reasons.append(f"may touch personal data: {path} ({why})")
         if MANIFEST.search(path) and item["added"]:
             reasons.append(f"a dependency may have been added: {path}")
         if TEST.search(path):

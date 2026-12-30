@@ -11,7 +11,22 @@ Start with the [quickstart](docs/quickstart.md).
 
 ## What it sends to a person
 
-Changes to authentication, payments, database migrations, infrastructure, `.github/`, `.claude/` or the factory config; added dependencies; more than 400 lines of production code; removed or skipped tests; 3 rounds used up; a reviewer that is unsure. These are found from file paths and simple patterns, so they can miss things and can flag things that are fine.
+Changes to authentication, payments, personal data, database migrations, infrastructure, `.github/`, `.claude/` or the factory config; added dependencies; more than 400 lines of production code; removed or skipped tests; 3 rounds used up; a reviewer that is unsure. These are found from file paths and simple patterns, so they can miss things and can flag things that are fine.
+
+### The personal data rule
+
+A production file is sent to a person if its name says user, customer, profile, member, employee, patient, contact, PII, GDPR, privacy or consent, or if a line added or removed in it names a common field such as email, phone, first or last name, date of birth, a postal or IP address, a national ID, a card or bank number, salary, gender, religion, medical details or a location in latitude and longitude. It cannot be switched off in the config.
+
+It will miss:
+
+- **Data under other names:** `name`, `address`, `contact_info`, `mail`, `uid`, a column called `c7`, or words run together such as `useremail`.
+- **Other languages and regions:** only the English words above are known, and most countries' ID numbers are not.
+- **Code that handles personal data without naming it:** logging a whole request, `SELECT *`, serialising a whole record, exporting a table, or changing who may see a page.
+- **Changes near the data:** only the changed lines and the file's name are read, not the rest of the file.
+- **Tests and docs:** real people's details pasted into test data or documentation are not looked for.
+- **Actual values:** it looks for field names, not for an email address or a phone number written in the code.
+
+The security reviewer is also told to escalate personal data, which may catch some of these; it is a language model and may not. A project that works with these fields every day will be sent to a person often.
 
 ## What the gate does not guarantee
 

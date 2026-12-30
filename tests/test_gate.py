@@ -1,4 +1,5 @@
 import json
+import shutil
 import unittest
 
 from helpers import RepoTest
@@ -86,6 +87,59 @@ class Gate(RepoTest):
         spec = self.run_dir / "spec.md"
         spec.write_text(spec.read_text().replace("it works", "anything"))
         self.assertEscalates("changed after it was approved")
+
+
+class PersonalData(RepoTest):
+    config = {"commands": {"test": "true"}, "generated_paths": ["gen/*"]}
+
+    def reasons(self, path, text, before=None):
+        """The personal data reasons for one change, optionally to a file that was already there."""
+        if before is not None:
+            self.write(path, before)
+            self.commit("existing")
+        self.start()
+        self.build(path, text)
+        self.check()
+        self.pass_all(self.git("rev-parse", "HEAD", cwd=self.tree))
+        found = [r for r in self.gate()["reasons"] if "may touch personal data" in r]
+        self.git("worktree", "remove", "--force", str(self.tree))
+        self.git("branch", "-qD", "factory/001-x")
+        shutil.rmtree(self.run_dir)
+        return found
+
+    def test_field_names_in_any_style(self):
+        for line in ("email = None", "user_email = 1", "userEmail = 1", "EMAIL = 1", "PHONE_NUMBER = 1",
+                     "dateOfBirth = 1", "first_name = 1", "lastname = 1", "IPAddress = 1", "home_address = 1",
+                     "SSN = 1", "passport_no = 1", "salaries = []", '<input type="email">'):
+            with self.subTest(line=line):
+                self.assertTrue(self.reasons("app/x.py", line + "\n"))
+
+    def test_a_removed_line_counts(self):
+        self.assertTrue(self.reasons("app/x.py", "y = 1\n", before="y = mask(email)\n"))
+
+    def test_file_names(self):
+        for path in ("app/users.py", "app/UserProfile.tsx", "app/customer/views.py", "src/privacy-settings.js",
+                     "app/templates/contacts.html"):
+            with self.subTest(path=path):
+                self.assertTrue(self.reasons(path, "x\n"))
+
+    def test_ordinary_code_passes(self):
+        for path, line in (("app/x.py", "name = title"), ("app/x.py", "headphones = 1"),
+                           ("app/x.py", "memory_address = 1"), ("app/x.css", ".mobile { margin: 0 }"),
+                           ("app/usage.py", "count = 1"), ("app/dobby.py", "x = 1")):
+            with self.subTest(path=path, line=line):
+                self.assertEqual(self.reasons(path, line + "\n"), [])
+
+    def test_an_untouched_line_does_not_count(self):
+        self.assertEqual(self.reasons("app/x.py", "email = 1\ny = 2\n", before="email = 1\ny = 1\n"), [])
+
+    def test_tests_and_docs_are_not_looked_at(self):
+        for path in ("tests/test_users.py", "docs/privacy.md", "NOTES.md"):
+            with self.subTest(path=path):
+                self.assertEqual(self.reasons(path, "def test_x():\n    assert 'email'\n"), [])
+
+    def test_config_cannot_switch_it_off(self):
+        self.assertTrue(self.reasons("gen/x.py", "email = 1\n"))
 
 
 class ConfiguredReviewer(RepoTest):
