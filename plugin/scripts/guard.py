@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Guardrails for agents in a factory repository. Exit 2 blocks the tool call.
 
-A determined shell command can get around these. The hard boundary is a ruleset on main.
+This is a safety net against mistakes, not a security barrier: it reads the command text, so a
+script (python3 -c), a git alias saved in config or a target held in a shell variable gets through.
+The hard boundary is a ruleset on main.
 """
 import json
 import re
@@ -16,6 +18,7 @@ MAIN = ("main", "master")
 PROTECTED = (r"(factory\.config\.json|\.factory/[^\s'\"]*(approval\.json|run\.json|result\.(json|md)|round-\d+)"
              r"|\b(security|code|ux|approver|checks)\.json)")
 SPEC = r"\.factory/[^\s'\"]*spec\.md"
+SHELLS = {"sh", "bash", "zsh", "dash"}
 WRITERS = {"rm", "mv", "cp", "tee", "truncate", "ln", "touch", "chmod", "dd", "rsync", "install"}
 
 
@@ -26,13 +29,40 @@ def words(segment):
         return segment.split()
 
 
-def pushes_to_main(parts, cwd):
-    after_git = parts[parts.index("git") + 1:]
+def calls(parts, program):
+    """The arguments after each use of a program, however its path is written."""
+    return [parts[i + 1:] for i, part in enumerate(parts) if Path(part).name == program]
+
+
+def nested_commands(command):
+    """Commands carried inside another: shell -c, eval, $(...) and backticks."""
+    try:
+        tokens = shlex.split(command)
+    except ValueError:
+        tokens = []
+    found = []
+    for i, token in enumerate(tokens):
+        name = Path(re.split(r"[;&|(]", token)[-1]).name
+        if name in SHELLS:
+            for flag, script in zip(tokens[i + 1:], tokens[i + 2:]):
+                if re.fullmatch(r"-\w*c", flag):
+                    found.append(script)
+                    break
+        elif name == "eval":
+            found.append(" ".join(tokens[i + 1:]))
+    if "$(" in command or "`" in command:
+        found += re.split(r"\$\(|`|\)", command)
+    return found
+
+
+def pushes_to_main(after_git, cwd):
     while after_git and after_git[0].startswith("-"):
         if after_git[0] == "-C" and len(after_git) > 1:
             cwd = Path(cwd) / after_git[1]
+        if after_git[0] == "-c" and len(after_git) > 1 and after_git[1].lower().startswith("alias."):
+            return True  # an alias made up on the spot could be a push under another name
         after_git = after_git[2 if after_git[0] in ("-C", "-c") else 1:]
-    if not after_git or after_git[0] != "push":
+    if not after_git or after_git[0] not in ("push", "send-pack"):
         return False
     if {"--all", "--mirror"} & set(after_git):
         return True
@@ -57,10 +87,10 @@ def bash_problem(command, cwd):
             continue
         if parts[0] == "cd" and len(parts) > 1:
             cwd = Path(cwd) / parts[1]
-        if "git" in parts and pushes_to_main(parts, cwd):
+        if any(pushes_to_main(args, cwd) for args in calls(parts, "git")):
             return "agents may not push to main"
-        if "gh" in parts:
-            rest = " ".join(parts[parts.index("gh") + 1:])
+        for args in calls(parts, "gh"):
+            rest = " ".join(args)
             if re.match(r"pr\s+merge\b", rest) or re.match(r"api\b.*(/merge\b|/merges\b|rulesets|/protection)", rest):
                 return "agents may not merge or change branch rules"
         writes = Path(parts[0]).name in WRITERS or (parts[0] == "sed" and any(p.startswith("-i") for p in parts))
@@ -69,6 +99,10 @@ def bash_problem(command, cwd):
             return "agents may not change factory records or config"
     if re.search(rf">>?\s*[\"']?[^\s\"'|;&]*({PROTECTED}|{SPEC})", command):
         return "agents may not change factory records or config"
+    for inner in nested_commands(command):
+        found = bash_problem(inner, cwd)
+        if found:
+            return found
     return None
 
 

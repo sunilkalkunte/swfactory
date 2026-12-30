@@ -27,6 +27,20 @@ class Guard(RepoTest):
                         "gh api repos/a/b/rulesets -X POST"):
             self.assertBlocked("Bash", command=command)
 
+    def test_wrapped_pushes_to_main_are_blocked(self):
+        for command in ("/usr/bin/git push origin main", "bash -c 'git push origin main'",
+                        'sh -c "git push origin main"', "eval 'git push origin main'",
+                        "echo $(git push origin main)", "echo `git push origin main`",
+                        "git -c alias.p=push p origin main", "git send-pack ../bare.git HEAD:refs/heads/main",
+                        "bash -c 'cd app && git push origin main'", "bash -c 'git push origin main > log'",
+                        "bash -lc 'git push origin main'", "/usr/bin/gh pr merge 1"):
+            self.assertBlocked("Bash", command=command)
+
+    def test_wrapped_ordinary_commands_are_allowed(self):
+        for command in ("/usr/bin/git push origin factory/001-x", "bash -c 'git push origin factory/001-x'",
+                        "bash -c 'python -m pytest -q'", "git commit -m \"Block bash -c 'git push origin main'\""):
+            self.assertAllowed("Bash", command=command)
+
     def test_ordinary_commands_are_allowed(self):
         self.start()
         for command in ("git status", "git push origin factory/001-x", "git merge-base main HEAD", "gh pr view 1",
