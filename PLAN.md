@@ -190,6 +190,18 @@ Crewboard is a separate repo and an optional UI that works only through swfactor
 - **Prove first:** show that another program can start a command, receive questions and permission requests, answer them and stop the run. If it cannot, record the options before building.
 - **Deliverables:** JSON Schemas in `core/`, a page in `docs/`, an example for each state, and tests. The gate never decides from status files or the event log.
 
+### Step 4 in parts
+
+1. **Done:** status files, event log, schemas, and the block on agents approving specs.
+2. **Control script:** start, approve, send back, answer and stop, with the task lock, resume and version reporting. Also:
+   - creating a new task through the control script;
+   - recording an agent failure or a rate limit in the status file and event log. Claude Code's `StopFailure` hook reports API errors, `rate_limit` among them, for a turn that ends on one. Check whether it also covers a subagent that fails;
+   - a list of files likely to change in the spec template.
+3. **Merge script and refresh.**
+4. **Metrics fields.**
+
+**Before part 2:** try swfactory on Crewboard and build a few features. Part 2 does not start until the user has done that and listed what was missing. Those features count toward the 10 in step 5.
+
 ### Merging
 
 `gate.py` only decides. A separate merge script, built in step 4, does the merge, with the same conditions at levels 2 and 3:

@@ -1,0 +1,53 @@
+# Security
+
+## Reporting a problem
+
+Use **Report a vulnerability** on the repository's Security tab. If it is not there, open an issue that asks for a private way to report, and leave the details out.
+
+## What the hooks are
+
+The guard and the approval block are a safety net against an agent's mistakes. They are **not a security barrier**: an agent that sets out to get round them can. Treat anything an agent can do with your credentials as something it could do.
+
+## What the guard cannot stop
+
+The guard reads the text of a command and the script files it names.
+
+- **Other tools.** It checks only Bash, Edit, Write and NotebookEdit. An MCP tool, for example one from a GitHub server that pushes or merges, is never seen.
+- **Indirect commands.** A script run through `make`, a pipe or `python -m`, a command built from pieces, a target held in a shell variable, a git alias saved in config, or inline code such as `python3 -c` can push to `main` or write any file, including approvals and verdicts.
+- **Branch rules through other routes.** A `curl` call to GitHub's API can change or delete a ruleset.
+- **Other branches and repositories.** It protects branches named `main` or `master`, and does nothing in a repository without a `factory.config.json`.
+
+## What the approval block cannot stop
+
+The guard blocks an agent from launching `claude` with an approve command, and from running the hooks that record approvals and verdicts. The approval hook also refuses a session that another `claude` process started. An approval can still be made by:
+
+- a script that writes `approval.json` and changes the spec's status itself;
+- a process detached from the session that started it;
+- another program that drives Claude Code, such as one built on the Agent SDK;
+- a Claude Code install whose process is not named `claude`, where only the guard applies.
+
+The hook's check has been run with the terminal version on macOS, not the desktop app or IDE extensions.
+
+A person's own session is refused if it was started from inside Claude Code.
+
+## The boundary on GitHub
+
+Protect your default branch with a ruleset that requires a pull request, the `checks` job and an up-to-date branch. It stops a direct push and a merge with failing checks. It does not prove that the AI reviews or your approval happened, and an agent using your credentials can merge a passing pull request or edit the ruleset.
+
+The only hard stop is to run agents under a separate identity that cannot merge alone or change rules, with your review required. swfactory does not set this up.
+
+## What else to know
+
+- **Code runs with your permissions.** The checks run your commands on code the builder wrote, without a sandbox and with your environment. Do not build where secrets are within reach that the code should not have.
+- **Repository text can steer agents.** Instructions planted in code, issues or a requirement may influence what an agent builds or how a reviewer judges it.
+- **Pull requests carry the details.** With `"pr": true`, the pull request body holds the spec and the reviewers' verdicts. On a public repository, anyone can read them.
+- **Your code goes to the model**, as in any Claude Code session.
+- **Do not run the factory in bypass permissions mode.**
+
+## Getting fixes
+
+An installed copy stays on its version until the version number changes. While it stays the same, reinstall to get a fix:
+
+    /plugin uninstall swfactory@swfactory
+    /plugin marketplace update swfactory
+    /plugin install swfactory@swfactory
