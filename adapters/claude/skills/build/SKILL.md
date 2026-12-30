@@ -1,25 +1,21 @@
 ---
 name: build
-description: Build an approved spec, review it and report whether it would merge.
+description: Build an approved spec, review it and report what the gate decides.
 argument-hint: "<id>"
 disable-model-invocation: true
 ---
 
 Build the spec with id: $ARGUMENTS
 
-You are the orchestrator. You do not write code or review it yourself. You never push, open a pull request or merge.
+You are the orchestrator. You do not write code or review it yourself. You never push or merge; the scripts below do the checking and deciding. Never write anything under `.factory/` yourself, and never work around a block from a swfactory hook.
+
+Run every script from the repository root, giving `checks.py run` a Bash timeout of 600000 milliseconds.
 
 ## Before starting
 
-Stop and say why if any of these is true:
-- You are not at the root of a git repository with a `factory.config.json`.
-- `.factory/<id>/spec.md` does not exist.
-- Its `status` is not `approved`. Say to run `/swfactory:approve <id>`. Never approve it yourself.
-- The branch `factory/<id>` or the folder `.factory/<id>/worktree` already exists.
+    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/checks.py" start <id>
 
-Record the base commit with `git rev-parse HEAD`, then run:
-
-    git worktree add .factory/<id>/worktree -b factory/<id>
+If it fails, show why and stop. Never approve a spec yourself. It prints the worktree path, spec path and check commands.
 
 Pass absolute paths to every agent. Start each agent with the model that `factory.config.json` gives for its tier:
 - `strong`: `swfactory:builder`, `swfactory:security-reviewer`, `swfactory:approver`
@@ -29,34 +25,40 @@ Wait for every agent you start to finish before taking the next step.
 
 ## Rounds, 3 at most
 
-Each start of the builder is one round, whatever sent the work back. When a round cannot be followed by another, the result is `needs human`.
+1. **Build.** Start `swfactory:builder` with the worktree path, spec path, check commands and, after round 1, the failures or blocking findings. If it replies UNSURE, go to the result.
+2. **Check.** Run:
 
-1. **Build.** Run `mkdir -p .factory/<id>/round-<n>`. Start `swfactory:builder` with the worktree path, spec path, the `commands` from the config and, after round 1, the failures or blocking findings. If it replies UNSURE, the result is `needs human`.
-2. **Check the commit.** The worktree must be clean and `HEAD` must be a new commit. If either is not true, the result is `needs human`; include the builder's explanation. Otherwise record the SHA.
-3. **Checks.** Run every command in the config's `commands` inside the worktree yourself. Save to `.factory/<id>/round-<n>/checks.txt`: first the line `sha: <SHA from step 2>`, then the commands, exit codes and output. If one fails, start the next round without starting any reviewer.
-4. **Diff.** Run `git -C <worktree> diff <base>...HEAD > .factory/<id>/round-<n>/diff.patch`.
-5. **Review.** Start these reviewers together, in one message, each with the worktree path, spec path, diff path and SHA:
+       python3 "${CLAUDE_PLUGIN_ROOT}/scripts/checks.py" run <id>
+
+   Exit 0: the checks passed. It prints the SHA, the diff path, the checks file, the round folder and whether UI files changed.
+   Exit 1: a check failed. Start the next round with the failures from the checks file. Start no reviewer.
+   Exit 2: go to the result.
+3. **Review.** Start these reviewers together, in one message, each with the worktree path, spec path, diff path and SHA:
    - `swfactory:security-reviewer`
    - `swfactory:code-reviewer`
-   - `swfactory:ux-reviewer`, only if the diff changes UI files: templates, static assets, or HTML, CSS, JavaScript or component files
-6. **Save the verdicts** exactly as returned to `.factory/<id>/round-<n>/<reviewer>.json`. If a reply is not valid JSON or names another SHA, start that reviewer once more. If it fails again, the result is `needs human`.
-7. **Decide.**
-   - Any `escalate`: the result is `needs human`.
-   - Any `changes` or blocking finding: start the next round.
+   - `swfactory:ux-reviewer`, only if `ui_changed` is true
+4. **Saved verdicts.** A hook saves each verdict in the round folder as `security.json`, `code.json` and `ux.json`. If one is missing, start that reviewer once more. If it is still missing, say so and go to the result.
+5. **Decide.** From the saved verdicts:
+   - Any `escalate`: go to the result.
+   - Any `changes` or blocking finding: start the next round. If none is left, go to the result.
    - All `pass`: go to approval.
 
 Verdicts are valid only for the SHA they name. After a new commit, run every required reviewer again.
 
 ## Approval
 
-Start `swfactory:approver` with the worktree path, spec path, diff path, SHA, the checks file and the verdict files of this round. Save its reply to `.factory/<id>/round-<n>/approver.json`.
+Start `swfactory:approver` with the worktree path, spec path, diff path, SHA, the checks file and the saved verdict files. A hook saves its reply as `approver.json`.
 
 ## Result
 
-The result is `would merge` only if all of these hold for the final SHA:
-- every check passed, every required verdict and the approver's are `pass`
-- no escalation rule applies: the change does not touch authentication, payments, personal data, database migrations, infrastructure, `.github/` or `.claude/`; adds no dependency; changes at most 400 lines of production code (added plus deleted, not counting tests, docs, lockfiles or generated files); deletes or weakens no test
+Always finish with:
 
-Otherwise it is `needs human`. A spec with `risk: high` does not stop the build, but the rules above still apply.
+    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gate.py" <id>
 
-Write `.factory/<id>/result.md` and report: the result and its reasons, the branch and SHA, rounds used, each verdict with its advisory findings, the command to see the diff, and `git worktree remove .factory/<id>/worktree` to clean up. Say that nothing was pushed or merged, and that no gate script, hook or secret scan enforced this result.
+Its output is the result. Never change or soften it. Then, if `factory.config.json` says `"pr": true`, run:
+
+    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/publish.py" <id>
+
+It opens the pull request, waits for CI and labels it if a person must decide. CI can take longer than a Bash call allows, so run it in the background and wait for it to finish.
+
+Report the result and its reasons, the branch and SHA, rounds used, each verdict with its advisory findings, anything the builder was unsure of or disputed, the pull request if there is one, the command to see the diff, and `git worktree remove .factory/<id>/worktree` to clean up. Say what was pushed, that nothing was merged, and whether CI was checked.
