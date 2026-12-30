@@ -4,8 +4,9 @@ A small software factory for [Claude Code](https://code.claude.com). It takes a 
 
 1. `/swfactory:new "<requirement>"`: a spec writer asks its questions and writes a spec with numbered acceptance criteria. It stops.
 2. `/swfactory:approve <id>`: you approve it.
-3. `/swfactory:build <id>`: a builder works on its own branch and worktree, tests first. A script runs your tests, lint, type check and a secret scan. Security, code and UI reviewers read the same commit. Findings go back to the builder, for 3 rounds at most.
+3. `/swfactory:build <id>`: a builder works on its own branch and worktree, tests first. A script runs your tests, lint, type check and a secret scan. Security, code and UI reviewers read the same commit. Findings go back to the builder, for 3 rounds at most. A builder that says it is unsure is still reviewed, and the change goes to a person.
 4. An approver checks each acceptance criterion, and a gate script reports **would merge** or **needs human**. With pull requests on, it opens one and waits for CI. **A person merges it.**
+5. Once the change is reviewed, you can test it through a [local link](docs/quickstart.md#test-a-change) to exactly the reviewed commit.
 
 Start with the [quickstart](docs/quickstart.md). A user interface can follow a task through [status files and an event log](docs/status.md).
 

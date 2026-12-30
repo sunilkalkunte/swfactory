@@ -197,6 +197,9 @@ def check_answers(answers):
         raise FactoryError("give at least one command, each a non-empty string")
     if not isinstance(answers.get("pr"), bool):
         raise FactoryError('"pr" must be true or false')
+    preview = answers.get("preview")
+    if preview is not None and not (isinstance(preview, str) and "{port}" in preview):
+        raise FactoryError('"preview" must be a command with {port} where the port number goes')
     limit = answers.get("max_changed_lines")
     if type(limit) is not int or not 1 <= limit <= MAX_CHANGED_LINES:
         raise FactoryError(f'"max_changed_lines" must be a whole number from 1 to {MAX_CHANGED_LINES}')
@@ -226,6 +229,8 @@ def write(root, answers):
     ignore = read_text(root / ".gitignore")
     config = {"commands": answers["commands"], "models": MODELS,
               "limits": {"max_changed_lines": answers["max_changed_lines"]}, "pr": answers["pr"]}
+    if answers.get("preview"):
+        config["preview"] = answers["preview"]
 
     files = {}
     if not {".factory", ".factory/", "/.factory", "/.factory/"} & set(ignore.splitlines()):

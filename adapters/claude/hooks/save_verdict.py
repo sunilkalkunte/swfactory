@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Save a reviewer's verdict straight from its report, so nobody retypes it.
+"""Save a reviewer's verdict straight from its report, so nobody retypes it. For the builder, record
+which commit it reported and whether it said it was unsure.
 
 In auto mode the report arrives through the SubagentHandback tool; otherwise it is the
 subagent's last message. Anything that is not a well-formed verdict is ignored.
 """
 import json
+import re
 import sys
 
 from common import STRICTNESS, FactoryError, parse_verdict, read_json, rounds, run_dir, worktrees, write_json
@@ -18,9 +20,31 @@ REVIEWERS = {
 }
 
 
+# A line that starts with UNSURE, perhaps after list or emphasis marks.
+UNSURE = re.compile(r"^[\s>*_`#-]*UNSURE\b", re.MULTILINE)
+
+
+def save_builder(report, cwd):
+    """An unsure builder sends the whole build to a person, so the flag is never cleared."""
+    unsure = bool(UNSURE.search(report))
+    trees = worktrees(cwd)
+    builds = [(tree, tree["branch"].removeprefix("factory/")) for tree in trees
+              if tree["branch"].startswith("factory/")]
+    named = [(tree, feature) for tree, feature in builds if tree["head"] in report]
+    # An unsure report that names no commit marks every build, rather than none.
+    for tree, feature in named or (builds if unsure else []):
+        run = run_dir(trees[0]["path"], feature)
+        if not run.is_dir():
+            continue
+        saved = read_json(run / "builder.json") or {}
+        write_json(run / "builder.json", {"sha": tree["head"] if named else saved.get("sha"),
+                                          "unsure": unsure or bool(saved.get("unsure"))})
+
+
 def save(event):
-    reviewer = REVIEWERS.get(event.get("agent_type"))
-    if not reviewer:
+    agent = event.get("agent_type")
+    reviewer = REVIEWERS.get(agent)
+    if not reviewer and agent != "swfactory:builder":
         return None
     if event.get("hook_event_name") == "PostToolUse":
         if event.get("tool_name") != "SubagentHandback":
@@ -28,6 +52,8 @@ def save(event):
         report = event.get("tool_input", {}).get("message")
     else:
         report = event.get("last_assistant_message")
+    if agent == "swfactory:builder":
+        return save_builder(report or "", event.get("cwd") or ".")
     verdict = parse_verdict(report, reviewer)
     if not verdict:
         return None

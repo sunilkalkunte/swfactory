@@ -297,6 +297,8 @@ def weakened(worktree, base, item):
     reasons = []
     if sum(bool(check.search(line)) for line in removed) > sum(bool(check.search(line)) for line in added):
         reasons.append(f"tests or assertions were removed: {path}")
-    if any(skip.search(line) for line in added):
+    # "# fmt: skip" tells a formatter to leave a line alone. It skips no test.
+    formatter = re.compile(r"#\s*(fmt|isort|yapf):\s*skip\b")
+    if any(skip.search(formatter.sub("", line)) for line in added):
         reasons.append(f"a test skip was added: {path}")
     return reasons

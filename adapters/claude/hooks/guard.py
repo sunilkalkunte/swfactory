@@ -16,7 +16,7 @@ from common import CONFIG, FactoryError, git, main_root
 
 MAIN = ("main", "master")
 # Files only the factory's scripts and hooks may write.
-PROTECTED = (r"(factory\.config\.json|\.factory/[^\s'\"]*(approval\.json|run\.json|result\.(json|md)|round-\d+)"
+PROTECTED = (r"(factory\.config\.json|\.factory/[^\s'\"]*(approval\.json|run\.json|builder\.json|result\.(json|md)|round-\d+)"
              r"|\.factory/([a-z0-9-]+/)?(status\.json|events\.jsonl)"
              r"|\b(security|code|ux|approver|checks)\.json)")
 SPEC = r"\.factory/[^\s'\"]*spec\.md"

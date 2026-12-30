@@ -32,6 +32,12 @@ A person's own session is refused if it was started from inside Claude Code.
 
 ## The boundary on GitHub
 
+## The test link is not a sandbox
+
+`preview.py` runs the reviewed commit's app with your permissions. It passes on only basic environment variables, but the app can still read your files, including whatever data your own copy of it uses. It stops an app that answers on this machine's network address; it does not check every address, such as IPv6 ones, and other programs on your machine can reach the link. A change that a person must decide is labelled, so read it before you run it.
+
+## The default branch
+
 Protect your default branch with a ruleset that requires a pull request, the `checks` job and an up-to-date branch. It stops a direct push and a merge with failing checks. It does not prove that the AI reviews or your approval happened, and an agent using your credentials can merge a passing pull request or edit the ruleset.
 
 The only hard stop is to run agents under a separate identity that cannot merge alone or change rules, with your review required. swfactory does not set this up.

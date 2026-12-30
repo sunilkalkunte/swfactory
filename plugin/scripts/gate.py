@@ -3,10 +3,14 @@
 
     gate.py <id>
 
+It also says whether the change is ready for a person to test: reviewed, with nothing left to fix.
+
 Exit codes: 0 would merge, 1 needs a person.
 """
 import json
+import shlex
 import sys
+from pathlib import Path
 
 from common import (BUILTIN_REVIEWERS, FactoryError, approval_problem, changes, escalations, git, load_config,
                     main_root, parse_verdict, read_json, rounds, run_dir, ui_changed, write_json)
@@ -18,33 +22,51 @@ def evaluate(root, feature):
     state = read_json(run / "run.json")
     worktree = run / "worktree"
     result = {"id": feature, "result": "needs human", "sha": "", "round": 0, "reasons": [], "verdicts": {},
-              "ci": "not checked"}
-    reasons = result["reasons"]
+              "ci": "not checked", "test": {"ready": False, "why_not": [], "preview": False}}
+    reasons, why_not = result["reasons"], result["test"]["why_not"]
+
+    def problem(reason, untestable=False):
+        """Every problem needs a person. Some also mean the change is not ready to be tried."""
+        reasons.append(reason)
+        if untestable:
+            why_not.append(reason)
+
     if not state or not worktree.is_dir():
-        reasons.append("the build was not started by checks.py")
+        problem("the build was not started by checks.py", True)
         return result
     base = state["base"]
     config = load_config(root, base)
+    result["test"]["preview"] = bool(config.get("preview"))
     sha = result["sha"] = git(worktree, "rev-parse", "HEAD").strip()
 
-    problem = approval_problem(root, feature)
-    if problem:
-        reasons.append(problem)
+    invalid = approval_problem(root, feature)
+    if invalid:
+        problem(invalid, True)
     if git(worktree, "status", "--porcelain").strip():
-        reasons.append("the worktree has uncommitted changes")
+        problem("the worktree has uncommitted changes", True)
     for role, tools in config.get("reviewers", {}).items():
         for tool in sorted(set(tools) - BUILTIN_REVIEWERS):
-            reasons.append(f"the configured {role} reviewer {tool} is not available yet")
-    reasons.extend(escalations(worktree, base, config))
+            problem(f"the configured {role} reviewer {tool} is not available yet")
+    for reason in escalations(worktree, base, config):
+        problem(reason)
+    builder = read_json(run / "builder.json") or {}
+    if builder.get("unsure"):
+        problem("the builder was unsure; read its report")
+    if builder.get("sha") != sha:
+        problem("no builder report was recorded for this commit")
 
     done = rounds(run)
+    for number, folder, _ in done[:-1]:
+        for reviewer in ("security", "code", "ux", "approver"):
+            if (read_json(folder / f"{reviewer}.json") or {}).get("verdict") == "escalate":
+                problem(f"the {reviewer} reviewer escalated in round {number}")
     if not done or done[-1][2]["sha"] != sha:
-        reasons.append("there are no check results for the current commit")
+        problem("there are no check results for the current commit", True)
         return result
     result["round"], folder, checks = done[-1]
     if not checks["passed"]:
         failed = ", ".join(r["name"] for r in checks["results"] if r["exit_code"])
-        reasons.append(f"checks failed: {failed}")
+        problem(f"checks failed: {failed}", True)
 
     required = ["security", "code", "approver"]
     if ui_changed(changes(worktree, base), config):
@@ -53,19 +75,22 @@ def evaluate(root, feature):
         saved = read_json(folder / f"{reviewer}.json")
         verdict = parse_verdict_data(saved, reviewer)
         if not verdict:
-            reasons.append(f"no {reviewer} verdict was saved for this round")
+            problem(f"no {reviewer} verdict was saved for this round", True)
             continue
         result["verdicts"][reviewer] = verdict["verdict"]
         if verdict["sha"] != sha:
-            reasons.append(f"the {reviewer} verdict is for an older commit")
-        elif verdict["verdict"] != "pass":
-            reasons.append(f"{reviewer} verdict is {verdict['verdict']}: {verdict['summary']}")
-        elif any(f["severity"] == "blocking" for f in verdict["findings"]):
-            reasons.append(f"the {reviewer} verdict has a blocking finding")
-        elif reviewer == "approver":
+            problem(f"the {reviewer} verdict is for an older commit", True)
+            continue
+        if verdict["verdict"] != "pass":
+            problem(f"{reviewer} verdict is {verdict['verdict']}: {verdict['summary']}",
+                    verdict["verdict"] == "changes")
+        if any(f["severity"] == "blocking" for f in verdict["findings"]):
+            problem(f"the {reviewer} verdict has a blocking finding", True)
+        if reviewer == "approver":
             criteria = verdict.get("criteria") or []
             if not criteria or not all(c.get("met") is True for c in criteria):
-                reasons.append("the approver did not confirm every acceptance criterion")
+                problem("the approver did not confirm every acceptance criterion", True)
+    result["test"]["ready"] = not why_not
     if not reasons:
         result["result"] = "would merge"
     return result
@@ -75,9 +100,20 @@ def parse_verdict_data(saved, reviewer):
     return parse_verdict(json.dumps(saved), reviewer) if saved else None
 
 
+def testing(result):
+    test = result["test"]
+    if not test["ready"]:
+        return "not ready. " + "; ".join(test["why_not"])
+    if not test["preview"]:
+        return "reviewed and ready, but the config has no preview command, so there is no link"
+    script = Path(__file__).resolve().with_name("preview.py")
+    return f"ready. Start the link with: python3 {shlex.quote(str(script))} {result['id']}"
+
+
 def report(result):
     lines = [f"# {result['id']}: {result['result']}", "", f"- Commit: {result['sha']}",
-             f"- Rounds used: {result['round']}", f"- CI: {result['ci']}", "", "## Verdicts", ""]
+             f"- Rounds used: {result['round']}", f"- CI: {result['ci']}", f"- Test: {testing(result)}",
+             "", "## Verdicts", ""]
     lines += [f"- {name}: {verdict}" for name, verdict in result["verdicts"].items()] or ["- none"]
     lines += ["", "## Reasons a person must decide", ""]
     lines += [f"- {reason}" for reason in result["reasons"]] or ["- none"]

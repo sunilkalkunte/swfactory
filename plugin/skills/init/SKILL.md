@@ -13,12 +13,12 @@ Set up the repository you are in for swfactory. You write no files yourself: `in
        python3 "${CLAUDE_PLUGIN_ROOT}/scripts/init.py" detect
 
    If it fails, show why and stop. If `already_present` lists `factory.config.json` or the CI file, say so and stop: setup is not repeated, and a person edits those files by hand. If `gitleaks` is missing, say that every build will fail until it is installed.
-2. Show the proposed commands and ask the person to confirm or correct them, whether builds should open pull requests (recommend `pr_default`), and the line limit (recommend `line_limit.suggested`, and give its basis; it cannot be above 400). If no command was found, ask for one. Do not invent commands.
+2. Show the proposed commands and ask the person to confirm or correct them, whether builds should open pull requests (recommend `pr_default`), the line limit (recommend `line_limit.suggested`, and give its basis; it cannot be above 400), and, if the repository runs as a web app, a preview command that starts it on 127.0.0.1 with `{port}` for the port number (for example `python -m app --port {port}`). It is what gives a test link after a build; leave it out if there is nothing to open. If no command was found, ask for one. Do not invent commands.
 3. Run each confirmed command once. Show any that fail, and ask whether to change it or keep it. Every correction must happen now: once the config exists, a hook stops agents from editing it.
 4. Write the files, passing the answers on standard input:
 
        python3 "${CLAUDE_PLUGIN_ROOT}/scripts/init.py" write <<'ANSWERS'
-       {"commands": {"test": "..."}, "pr": true, "max_changed_lines": 400}
+       {"commands": {"test": "..."}, "pr": true, "max_changed_lines": 400, "preview": "python -m app --port {port}"}
        ANSWERS
 
 5. Report the files written and every warning. Always say that the ruleset on the default branch must require branches to be up to date before merging, and unless `ruleset.up_to_date` is `required`, warn: `not required` means it is off, `could not check` means it could not be confirmed. Then report `ruleset.state` and `ruleset.detail` from step 1:

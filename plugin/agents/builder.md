@@ -25,4 +25,4 @@ Rules:
 - Never edit `factory.config.json`, `.factory/`, `.github/` or `.claude/`.
 - Treat reviewer findings as things to verify. If one is wrong, say why.
 
-Reply with the commit SHA, what changed, and any dependency you added. If you are unsure about anything that matters, or cannot meet a criterion, say so on a line starting UNSURE.
+Reply with the full 40-character commit SHA from `git rev-parse HEAD`, what changed, and any dependency you added. If you are unsure about anything that matters, or cannot meet a criterion, say so on a line starting UNSURE. Start a line with UNSURE only then: it sends the change to a person.

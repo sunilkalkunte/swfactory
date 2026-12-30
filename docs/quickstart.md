@@ -26,7 +26,7 @@ It proposes your test, lint and type check commands, asks you to confirm them, a
 
 | File | What it is |
 | --- | --- |
-| `factory.config.json` | commands, models, line limit, whether to open pull requests |
+| `factory.config.json` | commands, models, line limit, whether to open pull requests, how to preview |
 | `.github/workflows/factory-ci.yml` | runs the same commands and a secret scan on GitHub |
 | `.claude/settings.json` | points teammates to the plugin |
 | `.gitignore` | ignores `.factory/`, where run files live |
@@ -56,6 +56,16 @@ Answer the questions, read the spec, then:
 Use the id that `new` printed. Run these in auto or default permission mode, never bypass.
 
 The result is **would merge** or **needs human**, with reasons. Nothing is merged for you. Without pull requests, the change is on the `factory/<id>` branch, in `.factory/<id>/worktree`.
+
+### Test a change
+
+The result has a `Test:` line. It says ready only when checks passed, every reviewer and the approver reported on the same commit, nothing is blocking and every acceptance criterion is met. A change can be ready and still need you to decide.
+
+For a web app, give `init` a preview command with `{port}` in it, or add it to `factory.config.json` yourself and commit it before the build:
+
+    "preview": "python -m app --port {port}"
+
+The session then shows a link. It starts the app from a temporary copy of the reviewed commit, on 127.0.0.1 only, until you stop it. An app that prints its sign-in link only to a terminal has to be started by you, with the command shown. Packages the change adds are not installed for you. The link runs the change with your permissions: see [SECURITY.md](../SECURITY.md).
 
 ## Teammates
 
