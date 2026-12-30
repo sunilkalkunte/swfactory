@@ -79,6 +79,24 @@ class Detect(InitTest):
             self.fake_gh(f'case "$1" in api) {body} ;; *) exit 1 ;; esac')
             self.assertEqual(self.detect()["ruleset"]["state"], state)
 
+    def test_whether_branches_must_be_up_to_date(self):
+        def required(context, **strict):
+            return {"type": "required_status_checks",
+                    "parameters": {"required_status_checks": [{"context": context}], **strict}}
+
+        on = {"strict_required_status_checks_policy": True}
+        off = {"strict_required_status_checks_policy": False}
+        for rules, expected in (([required("checks", **on)], "required"),
+                                ([required("checks", **off)], "not required"),
+                                ([required("checks", **off), required("lint", **on)], "required"),
+                                ([required("checks")], "could not check"),
+                                ([], "not required")):
+            self.fake_gh(f'case "$1" in api) echo \'{json.dumps(rules)}\' ;; *) exit 1 ;; esac')
+            with self.subTest(rules=rules):
+                self.assertEqual(self.detect()["ruleset"]["up_to_date"], expected)
+        self.fake_gh("echo 'HTTP 403' >&2; exit 1")
+        self.assertEqual(self.detect()["ruleset"]["up_to_date"], "could not check")
+
     def test_checks_from_every_matching_ruleset_count(self):
         def required(context):
             return {"type": "required_status_checks",

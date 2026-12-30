@@ -135,20 +135,29 @@ def line_limit(root):
     return {"suggested": suggested, "basis": f"8 in 10 of the last {len(sizes)} merged pull requests fit in it"}
 
 
+def unchecked(detail):
+    return {"state": "could not check", "detail": detail, "up_to_date": "could not check"}
+
+
 def ruleset(root, branch):
     """Whether a GitHub ruleset protects the branch. An error is never reported as "not protected"."""
     done = run(root, "gh", "api", f"repos/{{owner}}/{{repo}}/rules/branches/{branch}")
     if done is None:
-        return {"state": "could not check", "detail": "gh is not installed or did not answer"}
+        return unchecked("gh is not installed or did not answer")
     if done.returncode:
-        return {"state": "could not check", "detail": done.stderr.strip()[-300:]}
+        return unchecked(done.stderr.strip()[-300:])
     try:
         rules = json.loads(done.stdout)  # from every ruleset that matches, so a type can appear twice
         types = {rule["type"] for rule in rules}
         contexts = [check["context"] for rule in rules if rule["type"] == "required_status_checks"
                     for check in rule["parameters"]["required_status_checks"]]
+        strict = [rule["parameters"].get("strict_required_status_checks_policy")
+                  for rule in rules if rule["type"] == "required_status_checks"]
     except (ValueError, KeyError, TypeError, AttributeError):
-        return {"state": "could not check", "detail": "gh gave an unexpected reply"}
+        return unchecked("gh gave an unexpected reply")
+    # One ruleset that asks for it is enough. A reply that does not say is not a "no".
+    up_to_date = ("required" if True in strict
+                  else "could not check" if None in strict else "not required")
     missing = []
     if "pull_request" not in types:
         missing.append("a required pull request")
@@ -156,8 +165,9 @@ def ruleset(root, branch):
         missing.append("the required check named checks")
     if missing:
         return {"state": "not protected", "detail": f"no ruleset on {branch} gives " + " or ".join(missing)
-                + "; classic branch protection is not looked at"}
-    return {"state": "protected", "detail": f"{branch} requires a pull request and the checks job"}
+                + "; classic branch protection is not looked at", "up_to_date": up_to_date}
+    return {"state": "protected", "detail": f"{branch} requires a pull request and the checks job",
+            "up_to_date": up_to_date}
 
 
 def detect(root):
