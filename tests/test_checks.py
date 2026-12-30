@@ -78,12 +78,21 @@ class Run(RepoTest):
         self.build("factory.config.json", json.dumps({"commands": {"test": "true"}}))
         self.assertEqual(self.check().returncode, 1)
 
+    def test_the_same_commit_is_not_checked_twice(self):
+        self.start()
+        self.build("broken", "x\n")
+        self.assertEqual(self.check().returncode, 1)
+        saved = (self.run_dir / "round-1" / "checks.json").read_text()
+        done = self.check()
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("no new commit", done.stderr)
+        self.assertEqual((self.run_dir / "round-1" / "checks.json").read_text(), saved)
+
     def test_a_fourth_round_is_refused(self):
         self.start()
         for number in range(1, 4):
             self.build(text=f"NEW = {number}\n")
             self.assertEqual(self.check().returncode, 0)
-        self.assertEqual(self.check().returncode, 0, "checking the same commit again is not a round")
         self.build(text="NEW = 4\n")
         done = self.check()
         self.assertEqual(done.returncode, 2)

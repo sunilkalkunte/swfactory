@@ -51,7 +51,8 @@ def pushes_to_main(parts, cwd):
 
 def bash_problem(command, cwd):
     for segment in re.split(r"&&|\|\||[;\n|]", command):
-        parts = words(segment.strip().strip("()"))
+        # Redirections and a trailing & are not arguments.
+        parts = words(re.sub(r"(\d*|&)>>?(&\d+|\s*[^\s]+)|<\s*[^\s]+|&\s*$", " ", segment).strip().strip("()"))
         if not parts:
             continue
         if parts[0] == "cd" and len(parts) > 1:

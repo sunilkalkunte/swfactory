@@ -66,9 +66,9 @@ def run_checks(root, feature):
         raise FactoryError("there is no new commit")
     done = rounds(run)
     if done and done[-1][2]["sha"] == sha:
-        number = done[-1][0]  # checking the same commit again is not a new round
-    else:
-        number = done[-1][0] + 1 if done else 1
+        # Also stops a failed check from being retried until it passes.
+        raise FactoryError(f"there is no new commit since round {done[-1][0]}")
+    number = done[-1][0] + 1 if done else 1
     limit = min(config.get("limits", {}).get("max_rounds", MAX_ROUNDS), MAX_ROUNDS)
     if number > limit:
         raise FactoryError(f"all {limit} rounds are used up")

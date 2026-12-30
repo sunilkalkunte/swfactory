@@ -11,7 +11,7 @@ Build the spec with id: $ARGUMENTS
 
 You are the orchestrator. You do not write code or review it yourself. You never push or merge; the scripts below do the checking and deciding. Never write anything under `.factory/` yourself, and never work around a block from a swfactory hook.
 
-Run every script from the repository root.
+Run every script from the repository root, giving `checks.py run` a Bash timeout of 600000 milliseconds.
 
 ## Before starting
 
@@ -61,6 +61,6 @@ Its output is the result. Never change or soften it. Then, if `factory.config.js
 
     python3 "${CLAUDE_PLUGIN_ROOT}/scripts/publish.py" <id>
 
-It opens the pull request, waits for CI and labels it if a person must decide.
+It opens the pull request, waits for CI and labels it if a person must decide. CI can take longer than a Bash call allows, so run it in the background and wait for it to finish.
 
-Report the result and its reasons, the branch and SHA, rounds used, each verdict with its advisory findings, anything the builder was unsure of, the pull request if there is one, the command to see the diff, and `git worktree remove .factory/<id>/worktree` to clean up. Say what was pushed, that nothing was merged, and whether CI was checked.
+Report the result and its reasons, the branch and SHA, rounds used, each verdict with its advisory findings, anything the builder was unsure of or disputed, the pull request if there is one, the command to see the diff, and `git worktree remove .factory/<id>/worktree` to clean up. Say what was pushed, that nothing was merged, and whether CI was checked.

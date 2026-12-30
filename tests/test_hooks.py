@@ -20,7 +20,8 @@ class Guard(RepoTest):
         self.assertEqual(done.returncode, 0, f"blocked: {args} {kwargs} {done.stderr}")
 
     def test_push_to_main_and_merges_are_blocked(self):
-        for command in ("git push", "git push origin main", "git push origin HEAD:main", "git push -f origin +main",
+        for command in ("git push", "git push origin main",
+                        "git push origin 2>&1", "git push 2>&1 | tail", "git push origin > log.txt", "git push origin &", "git push origin HEAD:main", "git push -f origin +main",
                         "git push --all", "cd app && git push origin HEAD", "git -C . push origin refs/heads/main",
                         "gh pr merge 1 --squash", "gh api -X PUT repos/a/b/pulls/1/merge",
                         "gh api repos/a/b/rulesets -X POST"):
