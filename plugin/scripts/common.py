@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import subprocess
 import tempfile
 from fnmatch import fnmatch
@@ -79,6 +80,38 @@ def agent_session(environ=os.environ, ancestors=ancestor_names):
     if any(os.path.basename(name) == "claude" for name in names):
         return "it was started by claude"
     return None
+
+
+def venv(root):
+    """The repository's own virtual environment, or None."""
+    for name in (".venv", "venv"):
+        folder = Path(root) / name
+        if (folder / "pyvenv.cfg").is_file() and (folder / "bin").is_dir():
+            return folder.resolve()
+    return None
+
+
+def with_venv(root, environ):
+    """The environment for a project command, with the repository's virtual environment first.
+
+    A worktree has none of its own, so this is what lets a command there find the tools installed in
+    the main checkout, whether or not the person activated it.
+    """
+    env = dict(environ)
+    folder = venv(root)
+    if folder:
+        env["VIRTUAL_ENV"] = str(folder)
+        env["PATH"] = os.pathsep.join(filter(None, [str(folder / "bin"), env.get("PATH")]))
+    return env
+
+
+def in_venv(root, command):
+    """The same for a command that an agent will type into its own shell."""
+    folder = venv(root)
+    if not folder or not isinstance(command, str):
+        return command
+    return (f"export VIRTUAL_ENV={shlex.quote(str(folder))} "
+            f"PATH={shlex.quote(str(folder / 'bin'))}:\"$PATH\" && {command}")
 
 
 def git(cwd, *args):

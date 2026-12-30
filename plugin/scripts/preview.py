@@ -18,7 +18,7 @@ import subprocess
 import sys
 import time
 
-from common import AGENT_VARIABLES, FactoryError, git, load_config, main_root, read_json, run_dir
+from common import AGENT_VARIABLES, FactoryError, git, load_config, main_root, read_json, run_dir, with_venv
 from gate import evaluate
 
 WAIT_SECONDS = 30
@@ -94,7 +94,7 @@ def serve(root, feature, command, result):
     app = None
     try:
         port = free_port()
-        env = {name: os.environ[name] for name in KEPT if name in os.environ}
+        env = with_venv(root, {name: os.environ[name] for name in KEPT if name in os.environ})
         env.update(PORT=str(port), PYTHONDONTWRITEBYTECODE="1")
         app = subprocess.Popen(command.replace("{port}", str(port)), shell=True, cwd=folder, env=env,
                                start_new_session=True)

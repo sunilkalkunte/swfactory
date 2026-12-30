@@ -7,11 +7,12 @@
 Exit codes: 0 passed, 1 a check failed, 2 cannot go on.
 """
 import json
+import os
 import subprocess
 import sys
 
-from common import (CONFIG, MAX_ROUNDS, FactoryError, approval_problem, changes, git, load_config, main_root,
-                    production_lines, read_json, rounds, run_dir, ui_changed, write_json)
+from common import (CONFIG, MAX_ROUNDS, FactoryError, approval_problem, changes, git, in_venv, load_config,
+                    main_root, production_lines, read_json, rounds, run_dir, ui_changed, with_venv, write_json)
 from status import record
 
 OUTPUT_LIMIT = 20000
@@ -33,12 +34,13 @@ def start(root, feature):
     git(root, "worktree", "add", str(worktree), "-b", f"factory/{feature}")
     write_json(run / "run.json", {"id": feature, "base": base, "base_branch": base_branch})
     record(root, feature, "build_started", "checks")
+    commands = load_config(root, base).get("commands", {})
     return {"worktree": str(worktree), "spec": str(run / "spec.md"), "base": base,
-            "commands": load_config(root, base).get("commands", {})}
+            "commands": {name: in_venv(root, command) for name, command in commands.items()}}
 
 
-def shell(name, command, cwd):
-    done = subprocess.run(command, cwd=cwd, shell=isinstance(command, str), stdout=subprocess.PIPE,
+def shell(name, command, cwd, env=None):
+    done = subprocess.run(command, cwd=cwd, env=env, shell=isinstance(command, str), stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, text=True, errors="replace")
     shown = command if isinstance(command, str) else " ".join(command)
     return {"name": name, "command": shown, "exit_code": done.returncode, "output": done.stdout[-OUTPUT_LIMIT:]}
@@ -79,7 +81,8 @@ def run_checks(root, feature):
         raise FactoryError(f"{CONFIG} at the base commit lists no commands")
 
     record(root, feature, "checks_started", "checks", commit=sha, state="checking")
-    results = [shell(name, command, worktree) for name, command in commands.items()]
+    env = with_venv(root, os.environ)
+    results = [shell(name, command, worktree, env) for name, command in commands.items()]
     results.append(secret_scan(worktree, base))
     passed = all(result["exit_code"] == 0 for result in results)
     folder = run / f"round-{number}"

@@ -17,7 +17,7 @@ Run every script from the repository root, giving `checks.py run` a Bash timeout
 
     python3 "${CLAUDE_PLUGIN_ROOT}/scripts/checks.py" start <id>
 
-If it fails, show why and stop. Never approve a spec yourself. It prints the worktree path, spec path and check commands.
+If it fails, show why and stop. Never approve a spec yourself. It prints the worktree path, spec path and check commands. Pass the commands to the builder exactly as printed, including anything in front of them.
 
 Pass absolute paths to every agent. Start each agent with the model that `factory.config.json` gives for its tier:
 - `strong`: `swfactory:builder`, `swfactory:security-reviewer`, `swfactory:approver`

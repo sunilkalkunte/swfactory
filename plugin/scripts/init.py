@@ -13,7 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from common import CONFIG, MAX_CHANGED_LINES, NOT_PRODUCTION, TEST, FactoryError, git, main_root
+from common import CONFIG, MAX_CHANGED_LINES, NOT_PRODUCTION, TEST, FactoryError, git, in_venv, main_root, venv
 
 CI = ".github/workflows/factory-ci.yml"
 SETTINGS = ".claude/settings.json"
@@ -72,7 +72,8 @@ def python_commands(root):
     def uses(tool, *files):
         return bool(re.search(rf"\b{tool}\b", text)) or any((root / name).is_file() for name in files)
 
-    python = "python" if shutil.which("python") else "python3"
+    # A virtual environment always has "python", and so does CI.
+    python = "python" if venv(root) or shutil.which("python") else "python3"
     commands = {}
     if uses("pytest", "pytest.ini", "conftest.py", "tests/conftest.py"):
         commands["test"] = f"{python} -m pytest -q"
@@ -179,6 +180,8 @@ def detect(root):
         "branch": branch,
         "guarded_branch": branch in GUARDED_BRANCHES,
         "commands": detect_commands(root),
+        # Put this before a command to run it as a build will. Never write it into the config.
+        "run_prefix": in_venv(root, "") if venv(root) else "",
         "tools": {name: bool(shutil.which(name)) for name in ("gitleaks", "gh")},
         "github_remote": github,
         "pr_default": github and bool(shutil.which("gh")),

@@ -6,6 +6,7 @@
 - `git`, `python3` and [`gitleaks`](https://github.com/gitleaks/gitleaks) on your PATH
 - [`gh`](https://cli.github.com), signed in, if you want pull requests
 - A git repository with at least one commit, and tests that pass
+- For Python, your tools installed in `.venv` or `venv` at the root of the repository, or already on your PATH. swfactory finds that folder itself; you do not need to activate it
 
 ## 1. Install
 

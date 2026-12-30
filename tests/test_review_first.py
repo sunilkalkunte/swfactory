@@ -220,6 +220,19 @@ class PullRequestBody(ReadyTest):
             self.assertNotIn(private, body)
 
 
+class AppFromTheVenv(PreviewTest):
+    config = {"commands": {"test": "true"}, "preview": "serveit {port}"}
+
+    def test_is_found_without_being_activated(self):
+        self.write(".venv/bin/serveit", f'#!/bin/sh\nexec {sys.executable} -m http.server "$1" --bind 127.0.0.1\n')
+        (self.repo / ".venv" / "bin" / "serveit").chmod(0o755)
+        self.write(".venv/pyvenv.cfg", "home = /usr\n")
+        self.write(".git/info/exclude", ".venv/\n")
+        self.ready()
+        app = self.preview()
+        self.assertIn("Test link:", "".join(app.stdout.readline() for _ in range(2)))
+
+
 class AppThatStops(PreviewTest):
     config = {"commands": {"test": "true"}, "preview": "test -t 1 && echo {port}"}
 
