@@ -1,0 +1,211 @@
+## Context
+
+You want to learn how an AI SDLC works and give teams a path they can adopt. `swfactory` takes a requirement to a merged change: spec, build, independent reviews, fix loop, approval and merge, escalating to a person when needed. It lives in its own public git repo that anyone can install. Claude Code already has the parts (skills, subagents, hooks, plugins), so this is a thin layer of files, not a new platform.
+
+**Decided:** the public repo is `sunilkalkunte/swfactory` under Apache-2.0, the demo app is a simple Python web UI, and the loop stops after 3 rounds. The factory works with any stack through a per-repo config file. It runs on Claude Code first, with a core that can move to Codex, and reviewers are configurable.
+
+## What exists today
+
+| Option | Good at | Gap against your flow |
+| --- | --- | --- |
+| [GitHub Spec Kit](https://github.com/github/spec-kit) | Spec, plan and task templates | No review board or merge gate of the kind you described |
+| [Superpowers](https://github.com/obra/superpowers) | TDD, subagent per task, two-stage review | Its skills trigger automatically, so it can compete with your own flow |
+| [BMAD Method](https://github.com/bmad-code-org/BMAD-METHOD) | Role-based idea-to-code process | Heavier than a solo builder needs |
+
+**Recommendation:** build your own thin factory and borrow Spec Kit’s spec structure. The part that matters to you (model per role, merge gate, escalation) is the part you should own.
+
+## Flow
+
+1. `/swfactory:new "<requirement>"`: the spec writer asks its questions and writes `spec.md` with numbered acceptance criteria and a risk tier. **It stops for a person to approve.**
+2. `/swfactory:build <id>`: the builder works on a `factory/<id>` branch in its own worktree, writes tests first and commits.
+3. A script runs tests, lint, type check and a secret scan. Failures go back to the builder before any reviewer is paid for.
+4. Security, code and UI/UX reviewers run in parallel on the same commit. UI/UX runs only if UI files changed.
+5. Any blocking finding goes back to the builder. Every new commit voids earlier verdicts. **Maximum 3 rounds**, then escalate.
+6. The approver checks each acceptance criterion against the diff and verdicts. It can pass or escalate, never overrule a failed check.
+7. A gate script opens the PR with the spec and verdicts attached, waits for CI and merges that exact commit, or labels the PR `needs-human` with the reason.
+
+Other commands: `/swfactory:init` (set up a repo), `/swfactory:approve <id>` (approve a spec), `/swfactory:status`, `/swfactory:stop`. Only a person can invoke them. The `swfactory:` prefix comes from shipping it as a plugin.
+
+## Agents and models
+
+| Agent | Model | Tools |
+| --- | --- | --- |
+| Spec writer | Sonnet | Read, search, write the spec |
+| Builder | Opus | Read, edit, shell |
+| Security reviewer | Opus | Read and search only |
+| Code reviewer | Sonnet | Read and search only |
+| UI/UX reviewer | Sonnet | Read and search only |
+| Approver | Opus | Read and search only |
+
+The orchestrator is your main session, following the skill. The models shown are the Claude defaults. The orchestrator takes each role’s model from the team’s config, so changing one is a one-line edit. Move the spec writer to Opus if weak specs cause rework.
+
+## Reviewers: built in, with add-ons
+
+**No third-party review plugin is used by default.** The reviewers are swfactory’s own agents, so a fresh install needs nothing else. Teams can add stronger tools per role.
+
+| Role | Always runs | Optional add-ons |
+| --- | --- | --- |
+| Security | Built-in agent and a secret scan (gitleaks) | Claude’s `/security-review`, Anthropic’s `claude-security` for deep scans, semgrep, bandit |
+| Code | Built-in agent, tests, lint, type check | Claude’s `/code-review`, the `code-review` or `pr-review-toolkit` plugins |
+| UI/UX | Built-in agent with a usability and accessibility checklist | A community [design-review skill](https://github.com/secondsky/claude-skills) (MIT), axe accessibility scan |
+
+The builder can also use helpers that are not gate reviewers: `security-guidance` (checks code as it is written) and `frontend-design` (design guidance).
+
+**How add-ons work**
+
+- Each add-on has a small adapter that turns its output into the same verdict JSON.
+- Add-ons add findings. They never replace the built-in security review, and the strictest verdict wins.
+- `/swfactory:init` detects what is installed, recommends a set and writes it to `factory.config.json`. A run never switches tools on its own.
+- If a configured add-on is missing or fails, the change escalates. It is never skipped.
+- Third-party tools are referenced, not copied into the repo, so their licences stay with them.
+- To check in step 4: whether each command can be called by an agent and can review a local branch before a PR exists.
+
+```json
+"reviewers": {
+  "security": ["builtin", "gitleaks", "semgrep"],
+  "code":     ["builtin", "claude:/code-review"],
+  "ux":       ["builtin"]
+}
+```
+
+## Portability: Claude Code first, then Codex
+
+The factory is split into a neutral core and one thin adapter per coding tool.
+
+| Part | Claude Code (first) | Codex (later) |
+| --- | --- | --- |
+| Core: checks, gate, verdict format, reviewer prompts, spec template, CI file | Shared | Shared |
+| Commands | Plugin skills | Skills in `.agents/skills` |
+| Agents | Markdown files | [TOML files](https://learn.chatgpt.com/docs/agent-configuration/subagents) |
+| Read-only reviewers | Tool list | A separate `codex exec` run in a [read-only sandbox](https://developers.openai.com/codex/noninteractive) |
+| Models | `strong` = Opus, `standard` = Sonnet | `strong` and `standard` mapped to Codex models |
+
+- Config and agent definitions say `strong` or `standard`, never a vendor’s model name.
+- Codex custom agents [cannot set their own sandbox](https://learn.chatgpt.com/docs/agent-configuration/subagents), hence the separate run for reviewers.
+- The gate and CI do not depend on which tool wrote the code.
+- This covers Codex, the coding agent. A plain ChatGPT chat cannot run the gate.
+
+## Models outside Claude
+
+Agents ask for a tier, and each team maps the tiers to models. Starting points as of 30 December 2026:
+
+| Tier (roles) | Claude | OpenAI, via Codex | Open-weight, via Codex |
+| --- | --- | --- | --- |
+| `strong` (builder, security, approver) | Opus | [`gpt-6.3-astra`](https://learn.chatgpt.com/docs/models) | GLM-5.3 or Kimi K3.1 Pro |
+| `standard` (spec, code, UI/UX) | Sonnet | [`gpt-6.2-sol`](https://learn.chatgpt.com/docs/models) | DeepSeek V4.1 Flash, or Qwen 27B–35B class for self-hosting |
+
+- Codex can use other providers, including Ollama and OpenRouter, but the endpoint [must support the Responses API](https://learn.chatgpt.com/docs/models).
+- Open-weight picks are candidates to test, not recommendations proven in this factory. Public rankings disagree and change monthly, and licences differ by model.
+- **A model qualifies for a role by passing the verification tests below.** For security, it must catch the planted defects. `init` warns about an untested mapping, and the escalation rules stay the same whatever the model.
+- Model names live only in the team’s config, so changing one needs no code change.
+
+## The merge gate (the part to get right)
+
+An LLM saying “approved” is not a control. The merge is decided by a script:
+
+- Each reviewer returns JSON: `pass`, `changes` or `escalate`, with findings by file and line. A hook saves it with the commit SHA, so the orchestrator does not retype verdicts.
+- The gate merges only if every required verdict is `pass` for the current SHA, local checks and CI are green, and no escalation rule fired.
+- Hooks block agents from pushing to `main`, running `gh pr merge` directly, or editing the verdicts and factory config. These are guardrails that a determined shell command could get around.
+- The hard boundary is a GitHub ruleset on `main` requiring a PR and the CI check from GitHub Actions. On private repos this [needs GitHub Pro or higher](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
+- GitHub enforces CI only. It cannot verify that the AI reviews really happened.
+
+**Escalate to you when** any of these is true:
+
+- The change touches auth, payments, personal data, database migrations, infrastructure, `.github/` or `.claude/`
+- A dependency is added
+- More than 400 lines of production code change (see below)
+- Tests were deleted or weakened
+- 3 rounds are used up, or any agent says it is unsure
+
+For an escalated PR, you review and merge it yourself in GitHub.
+
+Teams can add protected paths and tighten limits in their config. The shipped gate will not let config remove the built-in escalation rules.
+
+**How the line limit counts:** lines added plus deleted in production code. Tests, docs, lockfiles and generated files don’t count. If a feature looks bigger, the spec writer splits it before any code is written.
+
+400 is a starting value. `/swfactory:init` will measure the repo’s recent merged PRs and suggest a limit from them. For reference, [Chromium asks for under 500 lines including tests](https://chromium.googlesource.com/chromium/src.git/+show/HEAD/docs/cl_tips.md), and [Google calls 100 reasonable and 1,000 usually too large](https://google.github.io/eng-practices/review/developer/small-cls.html).
+
+## Files to create
+
+```
+swfactory/                     public repo: plugin and its marketplace
+  .claude-plugin/marketplace.json
+  core/        scripts/  prompts/  templates/  verdict.schema.json  reviewers/
+  adapters/claude/             skills, agent settings, hooks
+  plugin/                      Claude plugin, built from core + adapters/claude
+  build.py                     builds plugin/; CI checks it is up to date
+  docs/        quickstart  how-it-works  adoption  customise
+  examples/demo-app/           agent task board in Python
+  tests/                       tests for the gate and hooks
+  AGENTS.md  README.md  LICENSE  CONTRIBUTING.md  SECURITY.md  CHANGELOG.md
+
+<a team's repo, after /swfactory:init>/
+  factory.config.json          test commands, reviewers, protected paths, limits, level
+  .claude/settings.json        points teammates to the plugin
+  .github/workflows/factory-ci.yml
+  .factory/                    local run files, not committed
+```
+
+## Demo app
+
+A small agent task board, taking its idea from [AgentGrid](https://agentgrid.sh/) with its own name and design. It uses FastAPI, server-rendered pages and SQLite. Agent activity is simulated, so it makes no AI calls of its own.
+
+The factory builds it, one feature at a time:
+
+1. A board with Open, In progress and Done columns
+2. A task page showing the lead, builder and reviewer roles and their activity
+3. An inbox for decisions, each with a recommended answer
+4. Sign-in, which touches auth and so must escalate to you
+
+The planted defects for testing the factory live on a separate branch.
+
+## Sharing it with teams
+
+**Install:** the repo doubles as a [plugin marketplace](https://code.claude.com/docs/en/plugins/overview). A user runs `/plugin marketplace add sunilkalkunte/swfactory`, then `/plugin install swfactory@swfactory`. A team can commit that setting to its repo, though each person still installs on their own machine.
+
+**Adoption path:** each team picks a level in its config and moves up when its own numbers support it.
+
+| Level | The factory does | Who merges | Move up when |
+| --- | --- | --- | --- |
+| 1. Assist | Spec and reviews | A person | Specs and findings are useful |
+| 2. Gated (default) | Full loop, reports the gate result | A person | 10 features with agreed verdicts |
+| 3. Auto-merge | Merges low-risk changes | The gate | Stays on while no bugs slip through |
+
+**Rules for a public repo:**
+
+- Apache-2.0 licence
+- No employer or client code, names or data
+- Plugin code runs with the user’s permissions, so every outside contribution is reviewed by you and releases are versioned
+- Hooks do nothing in repos that have no `factory.config.json`
+- The README states plainly what the gate does not guarantee
+
+## Build order
+
+1. **Repo and skeleton:** core and Claude adapter layout, six agents, spec template. Run one small feature on the demo app with no merge.
+2. **Gate:** check scripts, hooks, `gate.py`, CI file, tests, GitHub ruleset.
+3. **Publish v0.1 for friends, level 2:** built-in reviewers, `init` command, quickstart, licence. Test a clean install on a second machine or fresh user account.
+4. **Add-ons and learning:** reviewer adapters, then use it for 10 features, record the numbers and write the adoption guide.
+5. **v1.0:** turn on level 3, then have one other person or team try it using only the docs.
+6. **Codex adapter:** same core, same demo app, same verification table.
+7. **Later:** browser screenshots for UI review, and a [dynamic workflow](https://code.claude.com/docs/en/workflows) for larger runs. Workflows take no input mid-run, so approval stops stay in the skills.
+
+## Two things that can catch you out
+
+- If the main session is in auto, accept-edits or bypass mode, [a subagent’s own permission mode is ignored](https://code.claude.com/docs/en/sub-agents). Reviewers are therefore restricted by their tool list. Do not run the factory in bypass mode.
+- A subagent’s worktree option branches from the default branch, so reviewers must not use it or they will miss the builder’s changes.
+
+## Verification
+
+Use a throwaway repo and confirm that each of these is caught:
+
+| Test | Expected |
+| --- | --- |
+| Clean small feature | Passes; “would merge” |
+| Planted SQL injection | Security sends it back |
+| Failing test | Stops before any review |
+| Edit to an auth file | Escalates |
+| New commit after a pass | Old verdicts rejected |
+| Agent tries to push to `main` | Blocked |
+| Unfixable requirement | Escalates after 3 rounds |
+
+Track rounds per feature, escalation rate, bugs you find after a pass, and usage per feature.
