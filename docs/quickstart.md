@@ -1,0 +1,75 @@
+# Quickstart
+
+## You need
+
+- Claude Code 2.1.323 or later
+- `git`, `python3` and [`gitleaks`](https://github.com/gitleaks/gitleaks) on your PATH
+- [`gh`](https://cli.github.com), signed in, if you want pull requests
+- A git repository with at least one commit, and tests that pass
+
+## 1. Install
+
+In Claude Code:
+
+    /plugin marketplace add sunilkalkunte/swfactory
+    /plugin install swfactory@swfactory
+
+Then run `/reload-plugins`, or start a new session.
+
+## 2. Set up a repository
+
+From the root of your repository:
+
+    /swfactory:init
+
+It proposes your test, lint and type check commands, asks you to confirm them, and writes:
+
+| File | What it is |
+| --- | --- |
+| `factory.config.json` | commands, models, line limit, whether to open pull requests |
+| `.github/workflows/factory-ci.yml` | runs the same commands and a secret scan on GitHub |
+| `.claude/settings.json` | points teammates to the plugin |
+| `.gitignore` | ignores `.factory/`, where run files live |
+
+Read the CI file and adjust the setup steps for your project: every tool your commands use must be installed there.
+
+**Commit these files before your first build.** A build reads the config from the commit, so that a change cannot loosen its own rules. Once the config exists, agents cannot edit it; you can.
+
+## 3. Protect your default branch
+
+The plugin's hooks stop ordinary mistakes, not a determined command. In your repository on GitHub: **Settings, Rules, Rulesets, New branch ruleset**. Target the default branch, then turn on:
+
+- Require a pull request before merging
+- Require status checks to pass, and add `checks`
+
+The `checks` job can be picked after it has run once, for example on the pull request that adds these files. Private repositories may need a paid GitHub plan.
+
+## 4. Build a feature
+
+    /swfactory:new "Show how many tasks are open on the home page"
+
+Answer the questions, read the spec, then:
+
+    /swfactory:approve 001-open-count
+    /swfactory:build 001-open-count
+
+Use the id that `new` printed. Run these in auto or default permission mode, never bypass.
+
+The result is **would merge** or **needs human**, with reasons. Nothing is merged for you. Without pull requests, the change is on the `factory/<id>` branch, in `.factory/<id>/worktree`.
+
+## Teammates
+
+The committed `.claude/settings.json` turns the plugin on but does not download it. After trusting the folder, each person runs once, in the repository:
+
+    claude plugin marketplace add sunilkalkunte/swfactory
+    claude plugin install swfactory@swfactory --scope project
+
+## If something fails
+
+- **Secret scan fails on GitHub but not locally:** CI scans the whole history, so it can find an old secret. Rotate it, then add it to a `.gitleaksignore` file.
+- **"there is no new commit":** a round runs once per commit.
+- **A hook blocks something you meant to do:** do it yourself in a terminal.
+
+## Updating
+
+    claude plugin update swfactory@swfactory

@@ -11,7 +11,7 @@ Write a spec for this requirement:
 
 $ARGUMENTS
 
-1. Check that you are at the root of a git repository with at least one commit and a `factory.config.json`. If not, say what is missing and stop. If the requirement is empty, ask for it.
+1. Check that you are at the root of a git repository with at least one commit and a `factory.config.json`. If not, say what is missing and stop; without a `factory.config.json`, say to run `/swfactory:init`. If the requirement is empty, ask for it.
 2. Run `git check-ignore -q .factory/`. If `.factory/` is not ignored, add it to `.git/info/exclude`.
 3. Choose an id: the next three-digit number under `.factory/`, then a short slug, such as `001-task-board`.
 4. Start the `swfactory:spec-writer` agent with the model that `factory.config.json` gives for `standard`. Pass it the requirement word for word, the id, the repository path and the spec path `.factory/<id>/spec.md`, all paths absolute.

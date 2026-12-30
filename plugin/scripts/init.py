@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Set up a repository for the factory. It commits and pushes nothing.
+
+    init.py detect    print what would be set up, as JSON; writes nothing
+    init.py write     write the files; reads the confirmed answers as JSON on stdin
+
+Exit codes: 0 done, 2 cannot go on.
+"""
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from common import CONFIG, MAX_CHANGED_LINES, NOT_PRODUCTION, TEST, FactoryError, git, main_root
+
+CI = ".github/workflows/factory-ci.yml"
+SETTINGS = ".claude/settings.json"
+TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "factory-ci.yml"
+MODELS = {"strong": "opus", "standard": "sonnet"}
+MARKETPLACE = {"source": {"source": "github", "repo": "sunilkalkunte/swfactory"}}
+PLUGIN = "swfactory@swfactory"
+GUARDED_BRANCHES = ("main", "master")
+MIN_MERGED_PRS = 10
+PYTHON_FILES = ("pyproject.toml", "setup.cfg", "setup.py", "tox.ini", "Pipfile")
+
+
+def run(cwd, *command):
+    """The finished process, or None if the program is not installed."""
+    try:
+        return subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=60)
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return None
+
+
+def read_text(path):
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return ""
+
+
+def repository():
+    root = main_root(".")
+    if root.resolve() != Path(git(".", "rev-parse", "--show-toplevel").strip()).resolve():
+        raise FactoryError("run this from the main checkout, not a worktree")
+    try:
+        git(root, "rev-parse", "HEAD")
+    except FactoryError:
+        raise FactoryError("the repository has no commit yet") from None
+    return root
+
+
+def default_branch(root):
+    head = run(root, "git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    if head.returncode == 0:
+        return head.stdout.strip().split("/", 1)[1]
+    for name in GUARDED_BRANCHES:
+        if git(root, "branch", "--list", name).strip():
+            return name
+    return git(root, "branch", "--show-current").strip() or "main"
+
+
+def python_commands(root):
+    requirements = sorted(root.glob("requirements*.txt"))
+    text = "\n".join(read_text(path) for path in [*requirements, *(root / name for name in PYTHON_FILES)])
+    tests = list(root.glob("tests/**/test_*.py")) + list(root.glob("test_*.py"))
+    if not (requirements or tests or any((root / name).is_file() for name in PYTHON_FILES)):
+        return {}
+
+    def uses(tool, *files):
+        return bool(re.search(rf"\b{tool}\b", text)) or any((root / name).is_file() for name in files)
+
+    python = "python" if shutil.which("python") else "python3"
+    commands = {}
+    if uses("pytest", "pytest.ini", "conftest.py", "tests/conftest.py"):
+        commands["test"] = f"{python} -m pytest -q"
+    elif tests:
+        folder = " -s tests" if (root / "tests").is_dir() else ""
+        commands["test"] = f"{python} -m unittest discover{folder}"
+    if uses("ruff", "ruff.toml", ".ruff.toml"):
+        commands["lint"] = "ruff check ."
+    elif uses("flake8", ".flake8"):
+        commands["lint"] = "flake8"
+    if uses("mypy", "mypy.ini", ".mypy.ini"):
+        target = next((name for name in ("app", "src") if (root / name).is_dir()), ".")
+        commands["typecheck"] = f"mypy {target}"
+    return commands
+
+
+def node_commands(root):
+    try:
+        scripts = json.loads(read_text(root / "package.json")).get("scripts", {})
+    except (ValueError, AttributeError):
+        return {}
+    manager = ("pnpm" if (root / "pnpm-lock.yaml").is_file()
+               else "yarn" if (root / "yarn.lock").is_file() else "npm")
+    commands = {}
+    if scripts.get("test") and "no test specified" not in scripts["test"]:
+        commands["test"] = f"{manager} test"
+    if "lint" in scripts:
+        commands["lint"] = f"{manager} run lint"
+    typecheck = next((name for name in ("typecheck", "type-check") if name in scripts), None)
+    if typecheck:
+        commands["typecheck"] = f"{manager} run {typecheck}"
+    return commands
+
+
+def detect_commands(root):
+    commands = python_commands(root)
+    for name, command in node_commands(root).items():
+        commands[f"{name}-js" if name in commands else name] = command
+    return commands
+
+
+def line_limit(root):
+    """A limit from recent merged pull requests, counted the way the gate counts. Never above the maximum."""
+    fallback = {"suggested": MAX_CHANGED_LINES, "basis": "the default"}
+    done = run(root, "gh", "pr", "list", "--state", "merged", "--limit", "30", "--json", "files")
+    if not done or done.returncode:
+        return fallback
+    try:
+        sizes = sorted(
+            sum(f["additions"] + f["deletions"] for f in pr["files"]
+                if not (TEST.search(f["path"]) or NOT_PRODUCTION.search(f["path"])))
+            for pr in json.loads(done.stdout)
+        )
+    except (ValueError, KeyError, TypeError):
+        return fallback
+    if len(sizes) < MIN_MERGED_PRS:
+        return fallback
+    typical = sizes[(len(sizes) * 8 - 1) // 10]  # 80 in 100 were no larger than this
+    suggested = min(MAX_CHANGED_LINES, max(50, -(-typical // 50) * 50))
+    return {"suggested": suggested, "basis": f"8 in 10 of the last {len(sizes)} merged pull requests fit in it"}
+
+
+def ruleset(root, branch):
+    """Whether a GitHub ruleset protects the branch. An error is never reported as "not protected"."""
+    done = run(root, "gh", "api", f"repos/{{owner}}/{{repo}}/rules/branches/{branch}")
+    if done is None:
+        return {"state": "could not check", "detail": "gh is not installed or did not answer"}
+    if done.returncode:
+        return {"state": "could not check", "detail": done.stderr.strip()[-300:]}
+    try:
+        rules = {rule["type"]: rule.get("parameters") or {} for rule in json.loads(done.stdout)}
+        contexts = [c["context"] for c in rules.get("required_status_checks", {}).get("required_status_checks", [])]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return {"state": "could not check", "detail": "gh gave an unexpected reply"}
+    missing = []
+    if "pull_request" not in rules:
+        missing.append("a required pull request")
+    if "checks" not in contexts:
+        missing.append("the required check named checks")
+    if missing:
+        return {"state": "not protected", "detail": f"no ruleset on {branch} gives " + " or ".join(missing)
+                + "; classic branch protection is not looked at"}
+    return {"state": "protected", "detail": f"{branch} requires a pull request and the checks job"}
+
+
+def detect(root):
+    branch = default_branch(root)
+    remote = run(root, "git", "remote", "get-url", "origin")
+    github = bool(remote and remote.returncode == 0 and "github.com" in remote.stdout)
+    return {
+        "root": str(root),
+        "branch": branch,
+        "guarded_branch": branch in GUARDED_BRANCHES,
+        "commands": detect_commands(root),
+        "tools": {name: bool(shutil.which(name)) for name in ("gitleaks", "gh")},
+        "github_remote": github,
+        "pr_default": github and bool(shutil.which("gh")),
+        "line_limit": line_limit(root),
+        "ruleset": ruleset(root, branch),
+        "already_present": [path for path in (CONFIG, CI, SETTINGS) if (root / path).exists()],
+    }
+
+
+def check_answers(answers):
+    if not isinstance(answers, dict):
+        raise FactoryError("the answers must be a JSON object")
+    commands = answers.get("commands")
+    if not (isinstance(commands, dict) and commands
+            and all(isinstance(c, str) and c.strip() for c in commands.values())):
+        raise FactoryError("give at least one command, each a non-empty string")
+    if not isinstance(answers.get("pr"), bool):
+        raise FactoryError('"pr" must be true or false')
+    limit = answers.get("max_changed_lines")
+    if type(limit) is not int or not 1 <= limit <= MAX_CHANGED_LINES:
+        raise FactoryError(f'"max_changed_lines" must be a whole number from 1 to {MAX_CHANGED_LINES}')
+
+
+def merged_settings(root):
+    path = root / SETTINGS
+    try:
+        settings = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        marketplaces = settings.setdefault("extraKnownMarketplaces", {})
+        plugins = settings.setdefault("enabledPlugins", {})
+        marketplaces.setdefault("swfactory", MARKETPLACE)
+        plugins[PLUGIN] = True
+    except (OSError, ValueError, AttributeError, TypeError):
+        raise FactoryError(f"{SETTINGS} is not a settings file this can add to; fix it first") from None
+    return json.dumps(settings, indent=2) + "\n"
+
+
+def write(root, answers):
+    check_answers(answers)
+    for path in (CONFIG, CI):
+        if (root / path).exists():
+            raise FactoryError(f"{path} already exists; this repository is already set up, or partly so")
+    settings = merged_settings(root)
+    branch = default_branch(root)
+    workflow = TEMPLATE.read_text(encoding="utf-8").replace("branches: [main]", f"branches: [{json.dumps(branch)}]")
+    ignore = read_text(root / ".gitignore")
+    config = {"commands": answers["commands"], "models": MODELS,
+              "limits": {"max_changed_lines": answers["max_changed_lines"]}, "pr": answers["pr"]}
+
+    files = {}
+    if not {".factory", ".factory/", "/.factory", "/.factory/"} & set(ignore.splitlines()):
+        files[".gitignore"] = ignore + ("\n" if ignore and not ignore.endswith("\n") else "") + ".factory/\n"
+    files[CI] = workflow
+    files[SETTINGS] = settings
+    # Last: the config switches the guard on and stops a second run, so a failure part way must not leave it.
+    files[CONFIG] = json.dumps(config, indent=2) + "\n"
+    for name, content in files.items():
+        target = root / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+
+    warnings = []
+    for name in files:
+        ignored = run(root, "git", "check-ignore", "-q", name)
+        if ignored and ignored.returncode == 0:
+            warnings.append(f"{name} is ignored by git, so teammates and CI will not get it")
+    if branch not in GUARDED_BRANCHES:
+        warnings.append(f"the guard only protects branches named main or master, not {branch}")
+    if not shutil.which("gitleaks"):
+        warnings.append("gitleaks is not installed; every build will fail its secret scan until it is")
+    return {"written": list(files), "warnings": warnings}
+
+
+def main(argv):
+    if argv not in (["detect"], ["write"]):
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        root = repository()
+        output = detect(root) if argv == ["detect"] else write(root, json.load(sys.stdin))
+    except (FactoryError, ValueError, OSError) as error:
+        print(f"Cannot go on: {error}", file=sys.stderr)
+        return 2
+    print(json.dumps(output, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
