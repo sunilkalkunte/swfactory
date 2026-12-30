@@ -17,6 +17,7 @@ from common import CONFIG, FactoryError, git, main_root
 MAIN = ("main", "master")
 # Files only the factory's scripts and hooks may write.
 PROTECTED = (r"(factory\.config\.json|\.factory/[^\s'\"]*(approval\.json|run\.json|result\.(json|md)|round-\d+)"
+             r"|\.factory/([a-z0-9-]+/)?(status\.json|events\.jsonl)"
              r"|\b(security|code|ux|approver|checks)\.json)")
 SPEC = r"\.factory/[^\s'\"]*spec\.md"
 SHELLS = {"sh", "bash", "zsh", "dash"}
@@ -25,6 +26,13 @@ MERGES = re.compile(r"\bgh\W+pr\W+merge\b|/pulls/[^\s'\"]*/merge\b|\bmergePullRe
 INTERPRETER = re.compile(r"python[\d.]*|node|source|sh|bash|zsh|dash")
 INLINE_CODE = re.compile(r"\b(python[\d.]*|node)\b[^\n]*(\s-[ce]\b|<<)")
 UNMARKS = re.compile(r"(\bunset\b|\s-u)\s+CLAUDE(CODE|_CODE_SESSION_ID)\b|\bCLAUDE(CODE|_CODE_SESSION_ID)=")
+# Run by Claude Code itself. An agent running one could make up an approval or a verdict.
+HOOKS = {"record_approval.py", "save_verdict.py", "note_spec.py"}
+HOOK_IMPORTS = re.compile(r"\b(record_approval|save_verdict|note_spec)\b")
+APPROVE = re.compile(r"(?<![\w.-])/(swfactory:)?approve(?![\w/.-])")
+# Words that may come before the program that a command really starts.
+WRAPPERS = {"env", "nohup", "time", "exec", "command", "setsid", "timeout", "nice", "stdbuf", "xargs",
+            "do", "then", "else", "!"}
 WRITERS = {"rm", "mv", "cp", "tee", "truncate", "ln", "touch", "chmod", "dd", "rsync", "install"}
 
 
@@ -40,8 +48,8 @@ def calls(parts, program):
     return [parts[i + 1:] for i, part in enumerate(parts) if Path(part).name == program]
 
 
-def merges_in_a_script(parts, cwd):
-    """Whether the command runs a readable script file that merges a pull request."""
+def run_targets(parts):
+    """The words that may name a script file which this command runs."""
     for i, part in enumerate(parts):
         if i == 0 and part == ".":
             targets = parts[1:2]
@@ -51,14 +59,29 @@ def merges_in_a_script(parts, cwd):
             targets = [part]
         else:
             continue
-        for target in targets:
-            script = Path(cwd) / target
-            try:
-                if script.is_file() and script.stat().st_size < 1_000_000:
-                    if MERGES.search(script.read_text(encoding="utf-8", errors="replace")):
-                        return True
-            except OSError:
-                pass
+        yield from targets
+
+
+def merges_in_a_script(parts, cwd):
+    """Whether the command runs a readable script file that merges a pull request."""
+    for target in run_targets(parts):
+        script = Path(cwd) / target
+        try:
+            if script.is_file() and script.stat().st_size < 1_000_000:
+                if MERGES.search(script.read_text(encoding="utf-8", errors="replace")):
+                    return True
+        except OSError:
+            pass
+    return False
+
+
+def starts_claude(parts):
+    for part in parts:
+        if Path(part).name in ("claude", "claude-code"):
+            return True
+        # Skip wrappers, their options and durations, and variable assignments.
+        if not (Path(part).name in WRAPPERS or part.startswith("-") or re.fullmatch(r"\w+=.*|\d+[smhd]?", part)):
+            return False
     return False
 
 
@@ -107,7 +130,10 @@ def pushes_to_main(after_git, cwd):
     return False
 
 
-def bash_problem(command, cwd):
+def bash_problem(command, cwd, whole=None):
+    whole = whole or command  # an approve command may be piped in from another part
+    if INLINE_CODE.search(command) and HOOK_IMPORTS.search(command):
+        return "agents may not run the factory's hooks"
     if UNMARKS.search(command):
         return "agents may not hide that they are agents"
     if INLINE_CODE.search(command) and MERGES.search(command):
@@ -121,6 +147,10 @@ def bash_problem(command, cwd):
             cwd = Path(cwd) / parts[1]
         if any(pushes_to_main(args, cwd) for args in calls(parts, "git")):
             return "agents may not push to main"
+        if any(Path(target).name in HOOKS for target in run_targets(parts)):
+            return "agents may not run the factory's hooks"
+        if starts_claude(parts) and APPROVE.search(whole):
+            return "agents may not approve specs"
         if merges_in_a_script(parts, cwd):
             return "agents may not merge"
         if any(Path(part).name in ("curl", "wget") for part in parts) and MERGES.search(segment):
@@ -136,7 +166,7 @@ def bash_problem(command, cwd):
     if re.search(rf">>?\s*[\"']?[^\s\"'|;&]*({PROTECTED}|{SPEC})", command):
         return "agents may not change factory records or config"
     for inner in nested_commands(command):
-        found = bash_problem(inner, cwd)
+        found = bash_problem(inner, cwd, whole)
         if found:
             return found
     return None

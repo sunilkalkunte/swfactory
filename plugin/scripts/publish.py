@@ -12,6 +12,7 @@ import time
 
 from common import FactoryError, git, load_config, main_root, read_json, rounds, run_dir, write_json
 from gate import evaluate, report
+from status import record
 
 LABEL = "needs-human"
 
@@ -63,6 +64,10 @@ def publish(root, feature):
         title = f"{feature}: built by swfactory"
         gh(worktree, "pr", "create", "--head", branch, "--base", state["base_branch"], "--title", title,
            "--body-file", str(run / "pr-body.md"))
+    opened = gh(worktree, "pr", "view", branch, "--json", "url", check=False)
+    if not opened.returncode:
+        write_json(run / "run.json", dict(state, pr=json.loads(opened.stdout).get("url")))
+    record(root, feature, "pull_request", "publish", "open", result["sha"], "waiting_for_ci")
     result["ci"] = wait_for_ci(worktree, branch)
     pr = json.loads(gh(worktree, "pr", "view", branch, "--json", "url,headRefOid").stdout)
     result["pr"] = pr["url"]
@@ -80,7 +85,9 @@ def publish(root, feature):
     else:
         gh(worktree, "pr", "edit", branch, "--remove-label", LABEL, check=False)
     write_json(run / "result.json", result)
+    write_json(run / "run.json", dict(state, pr=result["pr"]))
     (run / "result.md").write_text(report(result) + f"\n{result['pr']}\n", encoding="utf-8")
+    record(root, feature, "ci", "publish", result["ci"], result["sha"])
     return result
 
 

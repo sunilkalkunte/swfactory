@@ -46,6 +46,8 @@ def generate():
         ".claude-plugin/plugin.json": read(ADAPTER / "plugin.json"),
         "templates/spec.md": read(CORE / "templates" / "spec.md"),
         "verdict.schema.json": read(CORE / "verdict.schema.json"),
+        "status.schema.json": read(CORE / "status.schema.json"),
+        "event.schema.json": read(CORE / "event.schema.json"),
     }
     for name, settings in config["agents"].items():
         files[f"agents/{name}.md"] = agent_file(name, settings, config["tiers"])

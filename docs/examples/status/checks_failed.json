@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "001-x",
+  "state": "checks_failed",
+  "risk": "low",
+  "round": 1,
+  "branch": "factory/001-x",
+  "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "checks": [
+    {
+      "name": "test",
+      "exit_code": 1
+    },
+    {
+      "name": "secret scan",
+      "exit_code": 0
+    }
+  ],
+  "verdicts": {},
+  "changed_lines": 1,
+  "reasons": [],
+  "ci": null,
+  "pr": null,
+  "updated": "2026-01-15T10:00:00+00:00"
+}

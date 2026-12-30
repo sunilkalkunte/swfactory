@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "001-x",
+  "state": "approved",
+  "risk": "low",
+  "round": 0,
+  "branch": null,
+  "commit": null,
+  "checks": [],
+  "verdicts": {},
+  "changed_lines": null,
+  "reasons": [],
+  "ci": null,
+  "pr": null,
+  "updated": "2026-01-15T10:00:00+00:00"
+}
