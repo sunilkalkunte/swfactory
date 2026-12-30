@@ -14,7 +14,7 @@
     "model": { "type": ["string", "null"], "description": "The model the config asks for, not one confirmed to have run" },
     "commit": { "type": ["string", "null"] },
     "action": { "enum": ["spec_written", "approval", "build_started", "checks_started", "checks_finished", "verdict",
-                         "gate", "pull_request", "ci"] },
+                         "gate", "pull_request", "ci", "merge"] },
     "result": { "type": "string" }
   }
 }

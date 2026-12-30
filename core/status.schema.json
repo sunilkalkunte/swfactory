@@ -9,7 +9,7 @@
     "version": { "enum": [1] },
     "id": { "type": "string" },
     "state": { "enum": ["awaiting_approval", "approved", "building", "checking", "checks_failed", "reviewing",
-                        "waiting_for_ci", "would_merge", "needs_human"] },
+                        "waiting_for_ci", "would_merge", "needs_human", "merged"] },
     "risk": { "enum": ["low", "high", null] },
     "round": { "type": "integer", "minimum": 0, "description": "The last round with check results; 0 before any" },
     "branch": { "type": ["string", "null"] },

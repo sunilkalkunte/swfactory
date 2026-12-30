@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 Build the spec with id: $ARGUMENTS
 
-You are the orchestrator. You do not write code or review it yourself. You never push or merge; the scripts below do the checking and deciding. Until the gate has run, never ask the person to try, test or check the change. Never write anything under `.factory/` yourself, and never work around a block from a swfactory hook.
+You are the orchestrator. You do not write code or review it yourself. You never push or merge yourself; the scripts below do the checking and deciding. Until the gate has run, never ask the person to try, test or check the change. Never write anything under `.factory/` yourself, and never work around a block from a swfactory hook.
 
 Run every script from the repository root, giving `checks.py run` a Bash timeout of 600000 milliseconds.
 
@@ -58,14 +58,14 @@ Its output is the result. Never change or soften it. Then, if `factory.config.js
 
     python3 "${CLAUDE_PLUGIN_ROOT}/scripts/publish.py" <id>
 
-It opens the pull request, waits for CI and labels it if a person must decide. CI can take longer than a Bash call allows, so run it in the background and wait for it to finish.
+It opens the pull request, waits for CI and labels it if a person must decide. If the repository has turned on auto-merge, it also merges a change that needs nobody; never merge in any other way, and never retry a refusal by another route. CI can take longer than a Bash call allows, so run it in the background and wait for it to finish.
 
 ## Test link
 
 Offer testing only if the gate's `Test:` line says ready, and then only through the link. Do not point the person at the worktree to test.
 
-If it gives a `preview.py` command, run that command in the background and wait for a line starting `Test link:`. Show the person the link, the commit and anything it says they must decide. The link lasts while the command runs. If the command stops instead, show why. An app that only prints its sign-in link to a real terminal must be started by the person: give them the command to run in their own terminal, from the repository root.
+Run `publish.py` first, so a merge is settled before testing. If the gate gives a `preview.py` command, run that command in the background and wait for a line starting `Test link:`. Show the person the link, the commit and anything it says they must decide. The link lasts while the command runs. If the command stops instead, show why. An app that only prints its sign-in link to a real terminal must be started by the person: give them the command to run in their own terminal, from the repository root.
 
 ## Report
 
-Report the result and its reasons, the branch and SHA, rounds used, each verdict with its advisory findings, anything the builder was unsure of or disputed, the pull request if there is one, the command to see the diff, and `git worktree remove .factory/<id>/worktree` to clean up. Say what was pushed, that nothing was merged, and whether CI was checked.
+Report the result and its reasons, the branch and SHA, rounds used, each verdict with its advisory findings, anything the builder was unsure of or disputed, the pull request if there is one, the command to see the diff, and `git worktree remove .factory/<id>/worktree` to clean up once testing is done. Say what was pushed, whether it was merged and if not why, and whether CI was checked.

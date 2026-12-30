@@ -155,6 +155,14 @@ class Write(InitTest):
         config = json.loads((self.repo / "factory.config.json").read_text())
         self.assertEqual(config["preview"], "python -m app --port {port}")
 
+    def test_auto_merge_is_off_unless_asked_for_and_needs_pull_requests(self):
+        for answers in (dict(ANSWERS, auto_merge="yes"), dict(ANSWERS, auto_merge=True, pr=False)):
+            self.assertRefused(answers)
+        done = self.init("write", dict(ANSWERS, auto_merge=True, pr=True))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("auto-merge is on", done.stdout)
+        self.assertIs(json.loads((self.repo / "factory.config.json").read_text())["auto_merge"], True)
+
     def test_refusals_leave_the_repository_untouched(self):
         for bad in ({}, dict(ANSWERS, commands={}), dict(ANSWERS, pr="yes"), dict(ANSWERS, max_changed_lines=401)):
             self.assertRefused(bad)

@@ -136,6 +136,11 @@ def main(argv):
         if not result["test"]["ready"]:
             raise FactoryError("not ready to test: " + "; ".join(result["test"]["why_not"]))
         state = read_json(run_dir(root, argv[0]) / "run.json")
+        merged = state.get("merged")
+        if merged:
+            if not (merged.get("identical") and merged.get("sha") == result["sha"]):
+                raise FactoryError("what was merged could not be confirmed to be what was reviewed")
+            print(f"Merged as {merged['commit']}, with the same files as the reviewed commit.")
         command = load_config(root, state["base"]).get("preview")
         if not (isinstance(command, str) and "{port}" in command):
             raise FactoryError('the config at the base commit has no "preview" command with {port} in it')

@@ -5,10 +5,22 @@ A small software factory for [Claude Code](https://code.claude.com). It takes a 
 1. `/swfactory:new "<requirement>"`: a spec writer asks its questions and writes a spec with numbered acceptance criteria. It stops.
 2. `/swfactory:approve <id>`: you approve it.
 3. `/swfactory:build <id>`: a builder works on its own branch and worktree, tests first. A script runs your tests, lint, type check and a secret scan. Security, code and UI reviewers read the same commit. Findings go back to the builder, for 3 rounds at most. A builder that says it is unsure is still reviewed, and the change goes to a person.
-4. An approver checks each acceptance criterion, and a gate script reports **would merge** or **needs human**. With pull requests on, it opens one and waits for CI. **A person merges it.**
+4. An approver checks each acceptance criterion, and a gate script reports **would merge** or **needs human**. With pull requests on, it opens one and waits for CI. **A person merges it**, unless you turn on [auto-merge](#auto-merge).
 5. Once the change is reviewed, you can test it through a [local link](docs/quickstart.md#test-a-change) to exactly the reviewed commit.
 
 Start with the [quickstart](docs/quickstart.md). A user interface can follow a task through [status files and an event log](docs/status.md).
+
+## Auto-merge
+
+Off unless `factory.config.json` says `"auto_merge": true` and `"pr": true`. The pull request is then squash merged when all of these hold, checked again at that moment:
+
+- the approved spec says `risk: low`;
+- the gate says would merge for that exact commit; advisory findings do not stop it;
+- the `checks` job passed on it, and the pull request is open with it as head;
+- the default branch on GitHub is still where the build started;
+- a ruleset on it requires a pull request, the `checks` job and an up-to-date branch.
+
+Otherwise it says which did not hold and leaves the pull request for you. Nobody looks at a change that merges this way before it reaches your branch, so a problem found afterwards is undone with a revert.
 
 ## What it sends to a person
 
@@ -33,6 +45,7 @@ The security reviewer is also told to escalate personal data, which may catch so
 
 - **That the change is correct or safe.** The reviewers are language models reading code. They miss things.
 - **That anything on GitHub enforces the reviews.** GitHub can require the CI check. It cannot verify that the AI reviews happened.
+- **That an auto-merged change was reviewed.** The reviews and your approval are files on your machine, which an agent with a shell could forge. CI and the ruleset are the only checks outside it.
 - **That only a person approved a spec.** The guard stops an agent running the approval hook or launching `claude` with an approve command, and the hook refuses a session that another Claude Code session started. A person's own session is refused too if it was started from inside Claude Code. A detached process, a script that writes the files itself, or another program that drives Claude Code can still approve.
 - **That agents cannot get round the hooks.** The hooks read the text of a command. A script such as `python3 -c` can still push, or write a verdict file. Protect your default branch with a ruleset that requires a pull request, the `checks` job and an up-to-date branch.
 - **That your data stays local.** Your code is sent to the model, as in any Claude Code session.

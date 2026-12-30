@@ -200,6 +200,10 @@ def check_answers(answers):
     preview = answers.get("preview")
     if preview is not None and not (isinstance(preview, str) and "{port}" in preview):
         raise FactoryError('"preview" must be a command with {port} where the port number goes')
+    if not isinstance(answers.get("auto_merge", False), bool):
+        raise FactoryError('"auto_merge" must be true or false')
+    if answers.get("auto_merge") and not answers["pr"]:
+        raise FactoryError('"auto_merge" needs "pr": true, because it merges a pull request after CI')
     limit = answers.get("max_changed_lines")
     if type(limit) is not int or not 1 <= limit <= MAX_CHANGED_LINES:
         raise FactoryError(f'"max_changed_lines" must be a whole number from 1 to {MAX_CHANGED_LINES}')
@@ -229,6 +233,8 @@ def write(root, answers):
     ignore = read_text(root / ".gitignore")
     config = {"commands": answers["commands"], "models": MODELS,
               "limits": {"max_changed_lines": answers["max_changed_lines"]}, "pr": answers["pr"]}
+    if answers.get("auto_merge"):
+        config["auto_merge"] = True
     if answers.get("preview"):
         config["preview"] = answers["preview"]
 
@@ -245,6 +251,10 @@ def write(root, answers):
         target.write_text(content, encoding="utf-8")
 
     warnings = []
+    if answers.get("auto_merge"):
+        warnings.append("auto-merge is on: a low risk change that passes is merged with nobody looking first. "
+                        "It happens only once a ruleset requires a pull request, the checks job and an "
+                        "up-to-date branch")
     for name in files:
         ignored = run(root, "git", "check-ignore", "-q", name)
         if ignored and ignored.returncode == 0:
