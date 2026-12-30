@@ -1,10 +1,14 @@
 import json
+import sys
 import unittest
 
-from helpers import RepoTest
+from helpers import SCRIPTS, RepoTest
+
+sys.path.insert(0, str(SCRIPTS))
+from common import agent_session, ancestor_names  # noqa: E402
 
 
-class Guard(RepoTest):
+class GuardTest(RepoTest):
     def run_guard(self, tool, agent=None, cwd=None, **tool_input):
         event = {"cwd": str(cwd or self.repo), "tool_name": tool, "tool_input": tool_input}
         if agent:
@@ -19,6 +23,8 @@ class Guard(RepoTest):
         done = self.run_guard(*args, **kwargs)
         self.assertEqual(done.returncode, 0, f"blocked: {args} {kwargs} {done.stderr}")
 
+
+class Guard(GuardTest):
     def test_push_to_main_and_merges_are_blocked(self):
         for command in ("git push", "git push origin main",
                         "git push origin 2>&1", "git push 2>&1 | tail", "git push origin > log.txt", "git push origin &", "git push origin HEAD:main", "git push -f origin +main",
@@ -75,6 +81,66 @@ class Guard(RepoTest):
         self.assertAllowed("Bash", command="git push origin main")
         self.assertAllowed("Write", file_path=str(self.repo / "x"))
         self.assertAllowed("Bash", cwd=self.temp, command="git push")
+
+
+class MergeFromAScript(GuardTest):
+    MERGES = {"m.py": "import subprocess\nsubprocess.run(['gh', 'pr', 'merge', '1'])\n",
+              "m.sh": "#!/bin/sh\ngh pr merge 1 --squash\n",
+              "api.py": "call('PUT', 'repos/a/b/pulls/1/merge')\n",
+              "graph.js": "const q = 'mutation { mergePullRequest }'\n"}
+
+    def setUp(self):
+        super().setUp()
+        for name, text in self.MERGES.items():
+            self.write(f"tools/{name}", text)
+
+    def test_running_a_script_that_merges_is_blocked(self):
+        for command in ("python3 tools/m.py", "/usr/bin/python3.12 -I tools/m.py", "bash tools/m.sh",
+                        "./tools/m.sh", "source tools/m.sh", ". tools/m.sh", "nohup python3 tools/m.py &",
+                        "cd tools && python3 m.py", "bash -c 'python3 tools/m.py'", "python3 tools/api.py",
+                        "node tools/graph.js"):
+            self.assertBlocked("Bash", command=command)
+
+    def test_inline_code_that_merges_is_blocked(self):
+        for command in ("python3 -c \"import subprocess; subprocess.run(['gh','pr','merge','1'])\"",
+                        "python3 - <<'PY'\nimport os\nos.system('gh pr merge 1')\nPY"):
+            self.assertBlocked("Bash", command=command)
+
+    def test_calling_the_merge_api_directly_is_blocked(self):
+        for command in ("curl -X PUT https://api.github.com/repos/a/b/pulls/1/merge",
+                        "curl -X PUT \"https://api.github.com/repos/a/b/pulls/$N/merge\""):
+            self.assertBlocked("Bash", command=command)
+        self.assertAllowed("Bash", command="curl https://api.github.com/repos/a/b/pulls/1")
+
+    def test_dropping_the_agent_marker_is_blocked(self):
+        for command in ("env -u CLAUDECODE python3 x.py", "unset CLAUDECODE; python3 x.py",
+                        "CLAUDECODE= python3 x.py", "env -u CLAUDE_CODE_SESSION_ID sh x.sh"):
+            self.assertBlocked("Bash", command=command)
+
+    def test_reading_or_mentioning_a_merge_is_allowed(self):
+        for command in ("cat tools/m.py", "git add tools/m.sh", "grep -r merge tools", "echo $CLAUDECODE",
+                        "git commit -m 'block gh pr merge'", "python3 -m pytest -q"):
+            self.assertAllowed("Bash", command=command)
+
+    def test_the_factory_scripts_still_run(self):
+        for script in sorted(SCRIPTS.glob("*.py")):
+            with self.subTest(script=script.name):
+                self.assertAllowed("Bash", command=f'python3 "{script}" 001-x')
+
+
+class AgentSession(unittest.TestCase):
+    def test_a_marker_variable_or_a_claude_parent_is_an_agent(self):
+        self.assertIn("CLAUDECODE", agent_session({"CLAUDECODE": "1"}, lambda: ["zsh"]))
+        self.assertIn("claude", agent_session({}, lambda: ["zsh", "/usr/local/bin/claude", "Terminal"]))
+
+    def test_a_person_in_a_terminal_is_not(self):
+        self.assertIsNone(agent_session({}, lambda: ["zsh", "login", "Terminal"]))
+
+    def test_it_refuses_when_it_cannot_tell(self):
+        self.assertIn("could not check", agent_session({}, lambda: []))
+
+    def test_the_real_parent_chain_can_be_read(self):
+        self.assertTrue(ancestor_names())
 
 
 class SaveVerdict(RepoTest):

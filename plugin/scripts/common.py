@@ -1,6 +1,7 @@
 """Shared by the factory's check, gate, publish and hook scripts. Standard library only."""
 import hashlib
 import json
+import os
 import re
 import subprocess
 from fnmatch import fnmatch
@@ -41,8 +42,42 @@ NOT_PRODUCTION = re.compile(
 UI = re.compile(r"(^|/)(templates|static)/|\.(html|css|scss|js|jsx|ts|tsx|vue|svelte)$")
 
 
+# Set by Claude Code in the shells it starts.
+AGENT_VARIABLES = ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID")
+
+
 class FactoryError(Exception):
     """A reason the factory cannot go on."""
+
+
+def ancestor_names():
+    """The program names of this process's parents, nearest first. Empty if they cannot be read."""
+    names, pid = [], os.getppid()
+    while pid > 1 and len(names) < 50:
+        try:
+            done = subprocess.run(["ps", "-o", "ppid=,comm=", "-p", str(pid)], capture_output=True, text=True)
+            parent, name = done.stdout.strip().split(None, 1)
+            pid = int(parent)
+        except (OSError, ValueError):
+            return []
+        names.append(name)
+    return names
+
+
+def agent_session(environ=os.environ, ancestors=ancestor_names):
+    """Why this process looks as if an agent started it, or None.
+
+    For actions only a person may take. An agent that means to can shed both signs.
+    """
+    for name in AGENT_VARIABLES:
+        if environ.get(name):
+            return f"{name} is set"
+    names = ancestors()
+    if not names:
+        return "could not check what started this"
+    if any(os.path.basename(name) == "claude" for name in names):
+        return "it was started by claude"
+    return None
 
 
 def git(cwd, *args):
