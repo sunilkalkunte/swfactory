@@ -40,7 +40,7 @@ Read the CI file and adjust the setup steps for your project: every tool your co
 The plugin's hooks stop ordinary mistakes, not a determined command. In your repository on GitHub: **Settings, Rules, Rulesets, New branch ruleset**. Target the default branch, then turn on:
 
 - Require a pull request before merging
-- Require status checks to pass, and add `checks`
+- Require status checks to pass, with **Require branches to be up to date before merging** turned on, and add `checks`
 
 The `checks` job can be picked after it has run once, for example on the pull request that adds these files. Private repositories may need a paid GitHub plan.
 

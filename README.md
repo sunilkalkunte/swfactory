@@ -32,7 +32,7 @@ The security reviewer is also told to escalate personal data, which may catch so
 
 - **That the change is correct or safe.** The reviewers are language models reading code. They miss things.
 - **That anything on GitHub enforces the reviews.** GitHub can require the CI check. It cannot verify that the AI reviews happened.
-- **That agents cannot get round the hooks.** The hooks read the text of a command. A script such as `python3 -c` can still push, or write a verdict file. Protect your default branch with a ruleset that requires a pull request and the `checks` job.
+- **That agents cannot get round the hooks.** The hooks read the text of a command. A script such as `python3 -c` can still push, or write a verdict file. Protect your default branch with a ruleset that requires a pull request, the `checks` job and an up-to-date branch.
 - **That your data stays local.** Your code is sent to the model, as in any Claude Code session.
 
 Do not run it in bypass permissions mode. Its scripts and hooks run with your permissions.

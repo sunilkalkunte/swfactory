@@ -21,9 +21,9 @@ Set up the repository you are in for swfactory. You write no files yourself: `in
        {"commands": {"test": "..."}, "pr": true, "max_changed_lines": 400}
        ANSWERS
 
-5. Report the files written and every warning. Then report `ruleset.state` and `ruleset.detail` from step 1:
+5. Report the files written and every warning. Always say that the ruleset on the default branch must require branches to be up to date before merging, and unless `ruleset.up_to_date` is `required`, warn: `not required` means it is off, `could not check` means it could not be confirmed. Then report `ruleset.state` and `ruleset.detail` from step 1:
    - `protected`: say so.
-   - `not protected`: warn that nothing on GitHub stops a push to the branch, and that the hooks are only a safety net. Give the steps: repository Settings, Rules, Rulesets, New branch ruleset; target the default branch; turn on "Require a pull request before merging" and "Require status checks to pass", and add the check named `checks`. The check can be picked after it has run once. Private repositories may need a paid GitHub plan.
+   - `not protected`: warn that nothing on GitHub stops a push to the branch, and that the hooks are only a safety net. Give the steps: repository Settings, Rules, Rulesets, New branch ruleset; target the default branch; turn on "Require a pull request before merging" and "Require status checks to pass", turn on "Require branches to be up to date before merging", and add the check named `checks`. The check can be picked after it has run once. Private repositories may need a paid GitHub plan.
    - `could not check`: say it was not checked and why. Do not call the branch unprotected.
 
    Never create or change a ruleset yourself.

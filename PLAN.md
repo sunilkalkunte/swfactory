@@ -169,7 +169,7 @@ The planted defects for testing the factory live on a separate branch.
 | --- | --- | --- | --- |
 | 1. Assist | Spec and reviews | A person | Specs and findings are useful |
 | 2. Gated (default) | Full loop, reports the gate result | A person | 10 features with agreed verdicts |
-| 3. Auto-merge | Merges low-risk changes | The gate | Stays on while no bugs slip through |
+| 3. Auto-merge | Merges a change whose spec says `risk: low` and that the gate says would merge | The merge script, triggered automatically | Stays on while no bugs slip through |
 
 **Rules for a public repo:**
 
@@ -190,9 +190,12 @@ Crewboard is a separate repo and an optional UI that works only through swfactor
 - **Prove first:** show that another program can start a command, receive questions and permission requests, answer them and stop the run. If it cannot, record the options before building.
 - **Deliverables:** JSON Schemas in `core/`, a page in `docs/`, an example for each state, and tests. The gate never decides from status files or the event log.
 
-### Merging from the interface (level 2)
+### Merging
 
-A person can merge through the control interface. `gate.py` still never merges; the merge is a separate step.
+`gate.py` only decides. A separate merge script, built in step 4, does the merge, with the same conditions at levels 2 and 3:
+
+- **Level 2:** only a person can trigger it, for example through the control interface.
+- **Level 3**, turned on in step 6: it is triggered automatically, only when the spec says `risk: low` and the gate says `would merge`.
 
 - At the moment of merge, `gate.py` is run again and GitHub is checked live. Nothing is decided from `result.json` or a status file.
 - All of these must hold:
@@ -204,13 +207,22 @@ A person can merge through the control interface. `gate.py` still never merges; 
 - If `"pr"` is not `true` (no pull request or CI), it refuses and says why.
 - Escalated changes are merged by hand on GitHub. The interface has no override.
 
-`--match-head-commit` pins the head, not the base. To stop the base moving between the check and the merge, the ruleset must also require the branch to be up to date.
+`--match-head-commit` pins the head, not the base. To stop the base moving between the check and the merge, the ruleset on `main` must also require branches to be up to date. `init` says so.
+
+### Refreshing a task whose base has moved
+
+Merging one task moves `main`, so other built tasks no longer meet the base condition. Step 4 adds a refresh command for a built task:
+
+- It merges `main` into the task branch and records the new base.
+- It reruns the checks, all required reviewers and the approver on the new commit. Earlier verdicts do not carry over.
+- The first clean refresh of a task does not count as a round. Later ones do.
+- A merge conflict goes to a person. Agents do not resolve it.
 
 ### Keeping agents out of the merge
 
 Proposed layers:
 
-1. **The merge action refuses an agent.** It calls `agent_session()` in `common.py` first, which refuses if `CLAUDECODE` or `CLAUDE_CODE_SESSION_ID` is set, if a parent process is `claude`, or if the parents cannot be read. A UI started from inside Claude Code is refused too.
+1. **The merge script refuses an agent** when a person is meant to trigger it. It calls `agent_session()` in `common.py` first, which refuses if `CLAUDECODE` or `CLAUDE_CODE_SESSION_ID` is set, if a parent process is `claude`, or if the parents cannot be read. A UI started from inside Claude Code is refused too.
 2. **The guard blocks the command.** `gh pr merge`, the merge API through `gh` or `curl`, inline code or a named script file that contains a merge, and commands that drop the marker variables.
 
 Both can be got round by an agent that sets out to:
@@ -220,9 +232,11 @@ Both can be got round by an agent that sets out to:
 - An agent can call GitHub itself: it runs as you, with your credentials.
 - The merge trusts the local approval and verdict files, which a script can write.
 
+The automatic trigger at level 3 must not give agents a way to call the merge script. It cannot simply be a command the build session runs, which this layer would refuse; how it is triggered is to be designed in step 6.
+
 The only hard stop is on GitHub: agents run under a separate identity that cannot merge alone, and the ruleset requires an approving review from you. That needs a second account or a GitHub App, keeping your own credentials out of the agents' reach. It is not part of step 4; without it, "agents cannot merge" means "agents do not merge by accident".
 
-Tests are in `tests/test_hooks.py`. The merge action, and its tests for each condition above, are built in step 4.
+Tests are in `tests/test_hooks.py`. The merge script, and its tests for each condition above, are built in step 4.
 
 **Metrics recorded in step 4.** Five measures, inspired by DORA and SPACE, shown per repo and never used to rank people:
 
@@ -240,10 +254,10 @@ These are stand-ins: swfactory sees no deployments or production incidents. With
 
 1. **Repo and skeleton:** core and Claude adapter layout, six agents, spec template. Run one small feature on the demo app with no merge.
 2. **Gate:** check scripts, hooks, `gate.py`, CI file, tests, GitHub ruleset.
-3. **Publish v0.1 for friends, level 2:** built-in reviewers, `init` command, quickstart, licence. Test a clean install on a second machine or fresh user account.
-4. **Status and control:** versioned status files, event log and control interface, as described above. Prove remote control first.
+3. **Publish v0.1 for friends, level 2:** built-in reviewers, `init` command, quickstart, licence. `init` tells the user to require branches to be up to date in the ruleset on `main`, and warns if it cannot confirm the setting. Test a clean install on a second machine or fresh user account.
+4. **Status and control:** versioned status files, event log and control interface, the merge script and the refresh command, as described above. Prove remote control first.
 5. **Add-ons and learning:** reviewer adapters, then use it for 10 features (Crewboard’s first ones), record the numbers and write the adoption guide.
-6. **v1.0:** turn on level 3, then have one other person or team try it using only the docs.
+6. **v1.0:** turn on level 3, where the merge script is triggered automatically, then have one other person or team try it using only the docs.
 7. **Codex adapter:** same core, same demo app, same verification table.
 8. **Later:** browser screenshots for UI review, and a [dynamic workflow](https://code.claude.com/docs/en/workflows) for larger runs. Workflows take no input mid-run, so approval stops stay in the skills.
 
