@@ -35,7 +35,7 @@ Each start of the builder is one round, whatever sent the work back. When a roun
 
 1. **Build.** Run `mkdir -p .factory/<id>/round-<n>`. Start `swfactory:builder` with the worktree path, spec path, the `commands` from the config and, after round 1, the failures or blocking findings. If it replies UNSURE, the result is `needs human`.
 2. **Check the commit.** The worktree must be clean and `HEAD` must be a new commit. If either is not true, the result is `needs human`; include the builder's explanation. Otherwise record the SHA.
-3. **Checks.** Run every command in the config's `commands` inside the worktree yourself. Save the commands, exit codes and output to `.factory/<id>/round-<n>/checks.txt`. If one fails, start the next round without starting any reviewer.
+3. **Checks.** Run every command in the config's `commands` inside the worktree yourself. Save to `.factory/<id>/round-<n>/checks.txt`: first the line `sha: <SHA from step 2>`, then the commands, exit codes and output. If one fails, start the next round without starting any reviewer.
 4. **Diff.** Run `git -C <worktree> diff <base>...HEAD > .factory/<id>/round-<n>/diff.patch`.
 5. **Review.** Start these reviewers together, in one message, each with the worktree path, spec path, diff path and SHA:
    - `swfactory:security-reviewer`
