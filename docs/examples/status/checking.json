@@ -3,27 +3,12 @@
   "id": "001-x",
   "state": "checking",
   "risk": "low",
-  "round": 2,
+  "round": 1,
   "branch": "factory/001-x",
   "commit": "cccccccccccccccccccccccccccccccccccccccc",
-  "checks": [
-    {
-      "name": "test",
-      "exit_code": 0
-    },
-    {
-      "name": "secret scan",
-      "exit_code": 0
-    }
-  ],
-  "verdicts": {
-    "code": {
-      "verdict": "pass",
-      "blocking": 0,
-      "advisory": 0
-    }
-  },
-  "changed_lines": 1,
+  "checks": [],
+  "verdicts": {},
+  "changed_lines": null,
   "reasons": [],
   "ci": null,
   "pr": null,

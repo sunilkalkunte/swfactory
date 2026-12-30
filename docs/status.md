@@ -29,6 +29,8 @@ An [example event log](examples/events.jsonl) is also given.
 
 - **It shows the last recorded event.** If a person edits a spec in an editor, the status does not change until the next script or hook runs. Do not treat it as permission to do anything.
 - **A script that is stopped part way leaves the last state**, so `checking` or `waiting_for_ci` can be out of date. Compare `updated` with the time now.
+- **While the builder is fixing findings, the state stays `reviewing` or `checks_failed`** until the next checks start.
+- **If opening the pull request fails**, the state is `needs_human` with a `pull_request` event whose result is `failed`. `reasons` can then be empty: the error text is shown in the session only, as it can hold a token.
 - **There is no state before the spec is written**, and none for merged or stopped tasks yet.
 - **The builder has no event of its own.** `checks_started` names the commit it made.
 - **`model` is the model the config asks for.** Claude Code does not tell a hook which model ran.

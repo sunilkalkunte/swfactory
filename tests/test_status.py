@@ -190,9 +190,77 @@ class TheGateDoesNotReadThem(StatusTest):
         self.assertIn("could not update the status", done.stderr)
 
 
+class Published(StatusTest):
+    """The publish step, with a gh that keeps a copy of the status as it is while CI runs."""
+
+    config = {"commands": {"test": "true"}, "pr": True}
+
+    def built(self):
+        self.start()
+        sha = self.build()
+        self.check()
+        return sha
+
+    def setUp(self):
+        super().setUp()
+        origin = self.temp / "origin.git"
+        self.git("init", "-q", "--bare", str(origin))
+        self.git("remote", "add", "origin", str(origin))
+        self.git("push", "-q", "origin", "main")
+        self.write("bin/gh", '#!/bin/sh\n'
+                   'case "$1 $2 $*" in\n'
+                   '  "pr create"*) touch "$GH_LOG.created";;\n'
+                   '  "pr checks"*) cp ../status.json ../during.json; exit ${CI_EXIT:-0};;\n'
+                   '  "pr view"*headRefOid*) printf \'{"url":"u","headRefOid":"%s"}\' "$(git rev-parse HEAD)";;\n'
+                   '  "pr view"*) test -f "$GH_LOG.created" && echo \'{"url":"u"}\';;\n'
+                   'esac\n', base=self.temp)
+        (self.temp / "bin" / "gh").chmod(0o755)
+        self.env.update(PATH=f"{self.temp / 'bin'}:{self.env['PATH']}", GH_LOG=str(self.temp / "gh.log"))
+
+    def publish(self, ci_exit, ci, state):
+        self.pass_all(self.built())
+        self.env["CI_EXIT"] = ci_exit
+        self.script("publish.py", "001-x")
+        during = json.loads((self.run_dir / "during.json").read_text())
+        self.assertEqual(problems(during, STATUS), [])
+        self.assertEqual((during["state"], during["pr"]), ("waiting_for_ci", "u"))
+        status = self.status()
+        self.assertEqual((status["state"], status["ci"], status["pr"]), (state, ci, "u"))
+        self.assertEqual([(e["action"], e["result"]) for e in self.events()][-2:],
+                         [("pull_request", "open"), ("ci", ci)])
+
+    def test_green_ci(self):
+        self.publish("0", "passed", "would_merge")
+
+    def test_red_ci(self):
+        self.publish("1", "failed", "needs_human")
+
+    def test_a_failed_push_is_recorded(self):
+        self.pass_all(self.built())
+        self.git("remote", "set-url", "origin", str(self.temp / "gone.git"))
+        self.assertEqual(self.script("publish.py", "001-x").returncode, 1)
+        self.assertEqual(self.status()["state"], "needs_human")
+        self.assertEqual((self.events()[-1]["action"], self.events()[-1]["result"]), ("pull_request", "failed"))
+
+
+class Checking(StatusTest):
+    config = {"commands": {"test": "cp ../status.json ../during.json"}}
+
+    def test_no_results_are_shown_while_a_commit_is_checked(self):
+        self.start()
+        self.build()
+        self.check()
+        sha = self.build("app/more.py")
+        self.check()
+        during = json.loads((self.run_dir / "during.json").read_text())
+        self.assertEqual(problems(during, STATUS), [])
+        self.assertEqual((during["state"], during["commit"], during["round"], during["checks"], during["verdicts"],
+                          during["changed_lines"]), ("checking", sha, 1, [], {}, None))
+
+
 class NoSecrets(StatusTest):
     SECRET = "hunter2-do-not-record"
-    config = {"commands": {"test": "echo hunter2-do-not-record; false"}, "pr": True}
+    config = {"commands": {"test": "echo hunter2-do-not-record; false"}}
 
     def test_check_output_and_verdict_summaries_are_left_out(self):
         self.start()
@@ -205,13 +273,18 @@ class NoSecrets(StatusTest):
         self.assertIn("code verdict is changes", self.status()["reasons"])
         self.assertNotIn(self.SECRET, self.recorded())
 
+
+class NoSecretsInErrors(StatusTest):
+    SECRET = NoSecrets.SECRET
+    config = {"commands": {"test": "true"}, "pr": True}
+
     def test_error_text_is_left_out(self):
         self.start()
         self.build()
-        self.git("remote", "add", "origin", f"https://{self.SECRET}@example.invalid/x.git")
         self.check()
+        self.git("remote", "add", "origin", str(self.temp / self.SECRET))  # no such repository
         done = self.script("publish.py", "001-x")
-        self.assertEqual(done.returncode, 1)
+        self.assertIn(self.SECRET, done.stderr)  # it was there to leak
         self.assertNotIn(self.SECRET, self.recorded())
 
 

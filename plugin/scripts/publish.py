@@ -56,6 +56,17 @@ def publish(root, feature):
     # Never push a commit whose checks, including the secret scan, did not pass.
     if not done or done[-1][2]["sha"] != result["sha"] or not done[-1][2]["passed"]:
         raise FactoryError("not pushed: the checks have not passed for this commit")
+    try:
+        return open_pull_request(root, feature, state, result)
+    except (FactoryError, ValueError, OSError):
+        # The error text can hold a remote URL with a token in it, so none of it is recorded.
+        record(root, feature, "pull_request", "publish", "failed", result["sha"], "needs_human")
+        raise
+
+
+def open_pull_request(root, feature, state, result):
+    run = run_dir(root, feature)
+    worktree = run / "worktree"
     branch = f"factory/{feature}"
     git(worktree, "push", "-u", "origin", branch)
     (run / "pr-body.md").write_text(body(run, result), encoding="utf-8")
