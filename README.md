@@ -36,7 +36,7 @@ The security reviewer is also told to escalate personal data, which may catch so
 - **That agents cannot get round the hooks.** The hooks read the text of a command. A script such as `python3 -c` can still push, or write a verdict file. Protect your default branch with a ruleset that requires a pull request, the `checks` job and an up-to-date branch.
 - **That your data stays local.** Your code is sent to the model, as in any Claude Code session.
 
-Do not run it in bypass permissions mode. Its scripts and hooks run with your permissions.
+Do not run it in bypass permissions mode. Its scripts and hooks run with your permissions. [SECURITY.md](SECURITY.md) lists what the guard and the approval block cannot stop, and how to report a problem.
 
 ## Status
 
