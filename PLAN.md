@@ -209,6 +209,10 @@ Crewboard is a separate repo and an optional UI that works only through swfactor
 
 `--match-head-commit` pins the head, not the base. To stop the base moving between the check and the merge, the ruleset on `main` must also require branches to be up to date. `init` says so.
 
+### Keeping agents out of approval
+
+A person approves a spec. The guard blocks agents from launching `claude` with an approve command and from running the hooks that record approvals and verdicts. The approval hook also refuses when a second `claude` is above it, which means an agent started the session. A detached process, a script that writes the records itself, or another program that drives Claude Code gets through. The control interface records an approval by calling a script, never by sending a command to a session.
+
 ### Refreshing a task whose base has moved
 
 Merging one task moves `main`, so other built tasks no longer meet the base condition. Step 4 adds a refresh command for a built task:

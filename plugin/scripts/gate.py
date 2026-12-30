@@ -10,6 +10,7 @@ import sys
 
 from common import (BUILTIN_REVIEWERS, FactoryError, approval_problem, changes, escalations, git, load_config,
                     main_root, parse_verdict, read_json, rounds, run_dir, ui_changed, write_json)
+from status import record
 
 
 def evaluate(root, feature):
@@ -94,6 +95,7 @@ def main(argv):
         run.mkdir(parents=True, exist_ok=True)
         write_json(run / "result.json", result)
         (run / "result.md").write_text(report(result), encoding="utf-8")
+        record(root, argv[0], "gate", "gate", result["result"], result["sha"])
     except (FactoryError, ValueError, KeyError) as error:
         print(f"needs human: the gate could not run: {error}", file=sys.stderr)
         return 1

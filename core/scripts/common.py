@@ -4,6 +4,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 from fnmatch import fnmatch
 from pathlib import Path
 
@@ -119,7 +120,17 @@ def read_json(path):
 
 
 def write_json(path, data):
-    Path(path).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    """Replace the file in one step, so a reader never sees part of it."""
+    path = Path(path)
+    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as file:
+            file.write(json.dumps(data, indent=2) + "\n")
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
 
 
 def load_config(root, base):
@@ -234,6 +245,16 @@ def personal_data(worktree, base, path):
     return None
 
 
+def production_lines(files, config):
+    """Lines added plus deleted outside tests, docs, lockfiles and generated files."""
+    return sum(
+        item["added"] + item["deleted"]
+        for item in files
+        if not (TEST.search(item["path"]) or NOT_PRODUCTION.search(item["path"])
+                or matches(item["path"], config.get("generated_paths", [])))
+    )
+
+
 def escalations(worktree, base, config):
     """Why a person must decide, worked out from git alone."""
     files = changes(worktree, base)
@@ -257,12 +278,7 @@ def escalations(worktree, base, config):
             reasons.append(f"a dependency may have been added: {path}")
         if TEST.search(path):
             reasons.extend(weakened(worktree, base, item))
-    lines = sum(
-        item["added"] + item["deleted"]
-        for item in files
-        if not (TEST.search(item["path"]) or NOT_PRODUCTION.search(item["path"])
-                or matches(item["path"], config.get("generated_paths", [])))
-    )
+    lines = production_lines(files, config)
     if lines > max_lines:
         reasons.append(f"{lines} lines of production code changed; the limit is {max_lines}")
     return reasons

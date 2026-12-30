@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "swfactory event",
+  "description": "One line of .factory/events.jsonl",
+  "type": "object",
+  "required": ["version", "time", "task", "actor", "model", "commit", "action", "result"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "enum": [1] },
+    "time": { "type": "string" },
+    "task": { "type": "string" },
+    "actor": { "enum": ["person", "session", "spec-writer", "security", "code", "ux", "approver", "checks", "gate",
+                        "publish"] },
+    "model": { "type": ["string", "null"], "description": "The model the config asks for, not one confirmed to have run" },
+    "commit": { "type": ["string", "null"] },
+    "action": { "enum": ["spec_written", "approval", "build_started", "checks_started", "checks_finished", "verdict",
+                         "gate", "pull_request", "ci"] },
+    "result": { "type": "string" }
+  }
+}

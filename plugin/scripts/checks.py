@@ -11,7 +11,8 @@ import subprocess
 import sys
 
 from common import (CONFIG, MAX_ROUNDS, FactoryError, approval_problem, changes, git, load_config, main_root,
-                    read_json, rounds, run_dir, ui_changed, write_json)
+                    production_lines, read_json, rounds, run_dir, ui_changed, write_json)
+from status import record
 
 OUTPUT_LIMIT = 20000
 
@@ -31,6 +32,7 @@ def start(root, feature):
     load_config(root, base)  # fails if the config is not committed
     git(root, "worktree", "add", str(worktree), "-b", f"factory/{feature}")
     write_json(run / "run.json", {"id": feature, "base": base, "base_branch": base_branch})
+    record(root, feature, "build_started", "checks")
     return {"worktree": str(worktree), "spec": str(run / "spec.md"), "base": base,
             "commands": load_config(root, base).get("commands", {})}
 
@@ -76,13 +78,17 @@ def run_checks(root, feature):
     if not commands:
         raise FactoryError(f"{CONFIG} at the base commit lists no commands")
 
+    record(root, feature, "checks_started", "checks", commit=sha, state="checking")
     results = [shell(name, command, worktree) for name, command in commands.items()]
     results.append(secret_scan(worktree, base))
     passed = all(result["exit_code"] == 0 for result in results)
     folder = run / f"round-{number}"
     folder.mkdir(exist_ok=True)
-    write_json(folder / "checks.json", {"sha": sha, "base": base, "passed": passed, "results": results})
+    lines = production_lines(changes(worktree, base), config)
+    write_json(folder / "checks.json",
+               {"sha": sha, "base": base, "passed": passed, "changed_lines": lines, "results": results})
     (folder / "diff.patch").write_text(git(worktree, "diff", base, "HEAD"), encoding="utf-8")
+    record(root, feature, "checks_finished", "checks", "passed" if passed else "failed", sha)
     return {"round": number, "rounds_left": limit - number, "sha": sha, "passed": passed,
             "failed": [result["name"] for result in results if result["exit_code"]],
             "ui_changed": ui_changed(changes(worktree, base), config), "folder": str(folder),

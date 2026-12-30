@@ -8,6 +8,7 @@ import json
 import sys
 
 from common import STRICTNESS, FactoryError, parse_verdict, read_json, rounds, run_dir, worktrees, write_json
+from status import record
 
 REVIEWERS = {
     "swfactory:security-reviewer": "security",
@@ -34,7 +35,8 @@ def save(event):
     for tree in trees:
         if tree["head"] != verdict["sha"] or not tree["branch"].startswith("factory/"):
             continue
-        done = rounds(run_dir(trees[0]["path"], tree["branch"].removeprefix("factory/")))
+        feature = tree["branch"].removeprefix("factory/")
+        done = rounds(run_dir(trees[0]["path"], feature))
         if done and done[-1][2]["sha"] == verdict["sha"]:
             target = done[-1][1] / f"{reviewer}.json"
             saved = read_json(target)
@@ -42,6 +44,7 @@ def save(event):
             if saved and STRICTNESS.get(saved.get("verdict"), 0) > STRICTNESS[verdict["verdict"]]:
                 return None
             write_json(target, verdict)
+            record(trees[0]["path"], feature, "verdict", reviewer, verdict["verdict"], verdict["sha"])
             return target
     return None
 

@@ -7,7 +7,7 @@ A small software factory for [Claude Code](https://code.claude.com). It takes a 
 3. `/swfactory:build <id>`: a builder works on its own branch and worktree, tests first. A script runs your tests, lint, type check and a secret scan. Security, code and UI reviewers read the same commit. Findings go back to the builder, for 3 rounds at most.
 4. An approver checks each acceptance criterion, and a gate script reports **would merge** or **needs human**. With pull requests on, it opens one and waits for CI. **A person merges it.**
 
-Start with the [quickstart](docs/quickstart.md).
+Start with the [quickstart](docs/quickstart.md). A user interface can follow a task through [status files and an event log](docs/status.md).
 
 ## What it sends to a person
 
@@ -32,6 +32,7 @@ The security reviewer is also told to escalate personal data, which may catch so
 
 - **That the change is correct or safe.** The reviewers are language models reading code. They miss things.
 - **That anything on GitHub enforces the reviews.** GitHub can require the CI check. It cannot verify that the AI reviews happened.
+- **That only a person approved a spec.** The guard stops an agent running the approval hook or launching `claude` with an approve command, and the hook refuses a session that another Claude Code session started. A person's own session is refused too if it was started from inside Claude Code. A detached process, a script that writes the files itself, or another program that drives Claude Code can still approve.
 - **That agents cannot get round the hooks.** The hooks read the text of a command. A script such as `python3 -c` can still push, or write a verdict file. Protect your default branch with a ruleset that requires a pull request, the `checks` job and an up-to-date branch.
 - **That your data stays local.** Your code is sent to the model, as in any Claude Code session.
 

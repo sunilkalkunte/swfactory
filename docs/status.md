@@ -1,0 +1,38 @@
+# Status files and the event log
+
+For a user interface to read. swfactory's scripts and hooks write them; the gate never reads them.
+
+| File | What it is | Format |
+| --- | --- | --- |
+| `.factory/<id>/status.json` | Where one task stands now. Replaced in one step, so a reader never sees half a file | [status.schema.json](../core/status.schema.json) |
+| `.factory/events.jsonl` | One line for each thing that happened, for all tasks. Only added to | [event.schema.json](../core/event.schema.json) |
+
+Both carry a `version`, now `1`. It changes if a field changes meaning or goes; refuse a version you do not know.
+
+## States
+
+| State | Meaning | Example |
+| --- | --- | --- |
+| `awaiting_approval` | The spec is written and no valid approval exists | [example](examples/status/awaiting_approval.json) |
+| `approved` | A person approved the spec; the build has not started | [example](examples/status/approved.json) |
+| `building` | The worktree exists and no commit has been checked | [example](examples/status/building.json) |
+| `checking` | The checks are running | [example](examples/status/checking.json) |
+| `checks_failed` | The last checked commit failed a check | [example](examples/status/checks_failed.json) |
+| `reviewing` | The checks passed; the gate has not decided | [example](examples/status/reviewing.json) |
+| `waiting_for_ci` | The pull request is open and CI is running | [example](examples/status/waiting_for_ci.json) |
+| `would_merge` | The gate says it would merge. A person merges | [example](examples/status/would_merge.json) |
+| `needs_human` | A person must decide; `reasons` says why | [example](examples/status/needs_human.json) |
+
+An [example event log](examples/events.jsonl) is also given.
+
+## What to expect
+
+- **It shows the last recorded event.** If a person edits a spec in an editor, the status does not change until the next script or hook runs. Do not treat it as permission to do anything.
+- **A script that is stopped part way leaves the last state**, so `checking` or `waiting_for_ci` can be out of date. Compare `updated` with the time now.
+- **While the builder is fixing findings, the state stays `reviewing` or `checks_failed`** until the next checks start.
+- **If opening the pull request fails**, the state is `needs_human` with a `pull_request` event whose result is `failed`. `reasons` can then be empty: the error text is shown in the session only, as it can hold a token.
+- **There is no state before the spec is written**, and none for merged or stopped tasks yet.
+- **The builder has no event of its own.** `checks_started` names the commit it made.
+- **`model` is the model the config asks for.** Claude Code does not tell a hook which model ran.
+- **No check output, error text or reviewers' prose.** `reasons` can name files and field names. Read the verdict files for the findings.
+- **They are not proof.** A script an agent writes could change them.
