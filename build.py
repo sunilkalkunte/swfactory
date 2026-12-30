@@ -49,6 +49,10 @@ def generate():
     }
     for name, settings in config["agents"].items():
         files[f"agents/{name}.md"] = agent_file(name, settings, config["tiers"])
+    for path in sorted((CORE / "scripts").glob("*.py")) + sorted((ADAPTER / "hooks").glob("*.py")):
+        files[f"scripts/{path.name}"] = read(path)
+    files["hooks/hooks.json"] = read(ADAPTER / "hooks" / "hooks.json")
+    files["templates/factory-ci.yml"] = read(CORE / "templates" / "factory-ci.yml")
     for path in sorted((ADAPTER / "skills").glob("*/SKILL.md")):
         files[f"skills/{path.parent.name}/SKILL.md"] = skill_file(path)
     return files
@@ -58,7 +62,7 @@ def existing():
     return {
         path.relative_to(PLUGIN).as_posix(): read(path)
         for path in PLUGIN.rglob("*")
-        if path.is_file() and path.name != ".DS_Store"
+        if path.is_file() and path.name != ".DS_Store" and "__pycache__" not in path.parts
     }
 
 

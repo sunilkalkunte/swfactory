@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Start a build and check each commit.
+
+    checks.py start <id>   make the worktree for an approved spec
+    checks.py run <id>     run the checks on the worktree's commit
+
+Exit codes: 0 passed, 1 a check failed, 2 cannot go on.
+"""
+import json
+import subprocess
+import sys
+
+from common import (CONFIG, MAX_ROUNDS, FactoryError, approval_problem, changes, git, load_config, main_root,
+                    read_json, rounds, run_dir, ui_changed, write_json)
+
+OUTPUT_LIMIT = 20000
+
+
+def start(root, feature):
+    run = run_dir(root, feature)
+    problem = approval_problem(root, feature)
+    if problem:
+        raise FactoryError(problem)
+    worktree = run / "worktree"
+    if worktree.exists() or git(root, "branch", "--list", f"factory/{feature}").strip():
+        raise FactoryError(f"factory/{feature} or its worktree already exists")
+    base_branch = git(root, "branch", "--show-current").strip()
+    if not base_branch:
+        raise FactoryError("check out a branch first; HEAD is detached")
+    base = git(root, "rev-parse", "HEAD").strip()
+    load_config(root, base)  # fails if the config is not committed
+    git(root, "worktree", "add", str(worktree), "-b", f"factory/{feature}")
+    write_json(run / "run.json", {"id": feature, "base": base, "base_branch": base_branch})
+    return {"worktree": str(worktree), "spec": str(run / "spec.md"), "base": base,
+            "commands": load_config(root, base).get("commands", {})}
+
+
+def shell(name, command, cwd):
+    done = subprocess.run(command, cwd=cwd, shell=isinstance(command, str), stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True, errors="replace")
+    shown = command if isinstance(command, str) else " ".join(command)
+    return {"name": name, "command": shown, "exit_code": done.returncode, "output": done.stdout[-OUTPUT_LIMIT:]}
+
+
+def secret_scan(worktree, base):
+    command = ["gitleaks", "git", "--no-banner", "--redact", f"--log-opts={base}..HEAD", "."]
+    try:
+        return shell("secret scan", command, worktree)
+    except FileNotFoundError:
+        return {"name": "secret scan", "command": "gitleaks", "exit_code": 127,
+                "output": "gitleaks is not installed. A missing tool is a failure."}
+
+
+def run_checks(root, feature):
+    run = run_dir(root, feature)
+    state = read_json(run / "run.json")
+    worktree = run / "worktree"
+    if not state or not worktree.is_dir():
+        raise FactoryError(f"{feature} has not been started")
+    base = state["base"]
+    config = load_config(root, base)
+    if git(worktree, "status", "--porcelain").strip():
+        raise FactoryError("the worktree has uncommitted changes")
+    sha = git(worktree, "rev-parse", "HEAD").strip()
+    if sha == base:
+        raise FactoryError("there is no new commit")
+    done = rounds(run)
+    if done and done[-1][2]["sha"] == sha:
+        number = done[-1][0]  # checking the same commit again is not a new round
+    else:
+        number = done[-1][0] + 1 if done else 1
+    limit = min(config.get("limits", {}).get("max_rounds", MAX_ROUNDS), MAX_ROUNDS)
+    if number > limit:
+        raise FactoryError(f"all {limit} rounds are used up")
+    commands = config.get("commands", {})
+    if not commands:
+        raise FactoryError(f"{CONFIG} at the base commit lists no commands")
+
+    results = [shell(name, command, worktree) for name, command in commands.items()]
+    results.append(secret_scan(worktree, base))
+    passed = all(result["exit_code"] == 0 for result in results)
+    folder = run / f"round-{number}"
+    folder.mkdir(exist_ok=True)
+    write_json(folder / "checks.json", {"sha": sha, "base": base, "passed": passed, "results": results})
+    (folder / "diff.patch").write_text(git(worktree, "diff", base, "HEAD"), encoding="utf-8")
+    return {"round": number, "rounds_left": limit - number, "sha": sha, "passed": passed,
+            "failed": [result["name"] for result in results if result["exit_code"]],
+            "ui_changed": ui_changed(changes(worktree, base), config), "folder": str(folder),
+            "diff": str(folder / "diff.patch"), "checks": str(folder / "checks.json")}
+
+
+def main(argv):
+    if len(argv) != 2 or argv[0] not in ("start", "run"):
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        root = main_root(".")
+        output = (start if argv[0] == "start" else run_checks)(root, argv[1])
+    except (FactoryError, ValueError) as error:
+        print(f"Cannot go on: {error}", file=sys.stderr)
+        return 2
+    print(json.dumps(output, indent=2))
+    return 0 if output.get("passed", True) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

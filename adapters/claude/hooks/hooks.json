@@ -1,0 +1,37 @@
+{
+  "description": "swfactory guardrails, verdict saving and approval records. Inactive without factory.config.json.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/guard.py"], "onFailure": "block", "timeout": 30 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "SubagentHandback",
+        "hooks": [
+          { "type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/save_verdict.py"] }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "^swfactory:(security-reviewer|code-reviewer|ux-reviewer|approver)$",
+        "hooks": [
+          { "type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/save_verdict.py"] }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "matcher": "^(swfactory:)?approve$",
+        "hooks": [
+          { "type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/record_approval.py"] }
+        ]
+      }
+    ]
+  }
+}

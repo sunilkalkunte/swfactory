@@ -1,0 +1,217 @@
+"""Shared by the factory's check, gate, publish and hook scripts. Standard library only."""
+import hashlib
+import json
+import re
+import subprocess
+from fnmatch import fnmatch
+from pathlib import Path
+
+CONFIG = "factory.config.json"
+MAX_ROUNDS = 3
+MAX_CHANGED_LINES = 400
+STRICTNESS = {"pass": 0, "changes": 1, "escalate": 2}
+BUILTIN_REVIEWERS = {"builtin", "gitleaks"}
+
+# Built-in escalation rules. Config can add protected paths but cannot remove these.
+PROTECTED = [
+    ("authentication", r"(^|[/_.-])(auth|authn|authz|authentication|authorization|oauth|login|signin|session|password)s?([/_.-]|$)"),
+    ("payments", r"(^|[/_.-])(payment|billing|checkout|invoice)s?([/_.-]|$)"),
+    ("database migrations", r"(^|/)(migrations?|alembic)/|\.sql$"),
+    ("infrastructure", r"(^|/)(dockerfile|docker-compose[^/]*|k8s|helm|terraform|infra)($|/|\.)|\.tf$"),
+    (".github or .claude", r"(^|/)\.(github|claude)/"),
+    ("factory config", r"(^|/)factory\.config\.json$"),
+]
+MANIFEST = re.compile(
+    r"(^|/)(requirements[^/]*\.txt|pyproject\.toml|setup\.(py|cfg)|Pipfile|environment\.ya?ml|package\.json|"
+    r"go\.mod|Cargo\.toml|Gemfile|pom\.xml|build\.gradle(\.kts)?)$"
+)
+TEST = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]*$|_test\.[^/.]+$|\.(test|spec)\.[^/.]+$")
+NOT_PRODUCTION = re.compile(
+    r"(^|/)docs/|\.(md|rst)$|\.lock$|(^|/)(package-lock\.json|pnpm-lock\.yaml|go\.sum)$|\.min\.(js|css)$"
+)
+UI = re.compile(r"(^|/)(templates|static)/|\.(html|css|scss|js|jsx|ts|tsx|vue|svelte)$")
+
+
+class FactoryError(Exception):
+    """A reason the factory cannot go on."""
+
+
+def git(cwd, *args):
+    done = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True)
+    if done.returncode:
+        raise FactoryError(f"git {' '.join(args)}: {done.stderr.strip()}")
+    return done.stdout
+
+
+def worktrees(cwd):
+    """All worktrees of the repository, the main one first."""
+    found = []
+    for line in git(cwd, "worktree", "list", "--porcelain").splitlines():
+        key, _, value = line.partition(" ")
+        if key == "worktree":
+            found.append({"path": Path(value), "head": "", "branch": ""})
+        elif key == "HEAD":
+            found[-1]["head"] = value
+        elif key == "branch":
+            found[-1]["branch"] = value.removeprefix("refs/heads/")
+    return found
+
+
+def main_root(cwd):
+    return worktrees(cwd)[0]["path"]
+
+
+def run_dir(root, feature):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", feature or ""):
+        raise FactoryError(f"not a feature id: {feature!r}")
+    return Path(root) / ".factory" / feature
+
+
+def read_json(path):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def write_json(path, data):
+    Path(path).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def load_config(root, base):
+    """The config as it was at the base commit, so a change cannot loosen its own rules."""
+    return json.loads(git(root, "show", f"{base}:{CONFIG}"))
+
+
+def spec_status(text):
+    found = re.search(r"^status:\s*(\S+)\s*$", text, re.MULTILINE)
+    return found.group(1) if found else ""
+
+
+def spec_hash(text):
+    """Everything in the spec except its status line."""
+    kept = re.sub(r"^status:.*\n", "", text, count=1, flags=re.MULTILINE)
+    return hashlib.sha256(kept.strip().encode("utf-8")).hexdigest()
+
+
+def open_questions(text):
+    _, found, rest = text.partition("\n## Open questions")
+    body = rest.split("\n## ")[0].strip().strip("-* .").lower()
+    return bool(found) and body not in ("", "none")
+
+
+def approval_problem(root, feature):
+    run = run_dir(root, feature)
+    try:
+        spec = (run / "spec.md").read_text(encoding="utf-8")
+    except OSError:
+        return f"{feature} has no spec"
+    record = read_json(run / "approval.json")
+    if spec_status(spec) != "approved":
+        return f"the spec is not approved. Run /swfactory:approve {feature}"
+    if not record:
+        return f"no approval was recorded. Run /swfactory:approve {feature}"
+    if record.get("hash") != spec_hash(spec):
+        return f"the spec changed after it was approved. Run /swfactory:approve {feature}"
+    return None
+
+
+def rounds(run):
+    """(number, folder, checks) for every round that has check results, oldest first."""
+    found = []
+    for folder in run.glob("round-*"):
+        checks = read_json(folder / "checks.json")
+        if checks:
+            found.append((int(folder.name.split("-")[1]), folder, checks))
+    return sorted(found, key=lambda item: item[0])
+
+
+def parse_verdict(text, reviewer):
+    """The verdict in an agent's report, or None if it is not a well-formed one."""
+    text = (text or "").strip()
+    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL)
+    try:
+        verdict = json.loads(fenced.group(1) if fenced else text)
+        well_formed = (
+            verdict["reviewer"] == reviewer
+            and re.fullmatch(r"[0-9a-f]{40}", verdict["sha"])
+            and verdict["verdict"] in STRICTNESS
+            and isinstance(verdict["summary"], str)
+            and all(finding["severity"] in ("blocking", "advisory") for finding in verdict["findings"])
+        )
+    except (ValueError, KeyError, TypeError):
+        return None
+    return verdict if well_formed else None
+
+
+def changes(worktree, base):
+    """Changed files between base and HEAD, with line counts. A rename counts as delete plus add."""
+    status = git(worktree, "diff", "--no-renames", "--name-status", "-z", base, "HEAD").split("\0")
+    states = dict(zip(status[1::2], status[0::2]))
+    found = []
+    for record in git(worktree, "diff", "--no-renames", "--numstat", "-z", base, "HEAD").split("\0"):
+        if record:
+            added, deleted, path = record.split("\t", 2)
+            found.append({
+                "path": path,
+                "status": states.get(path, "M"),
+                "added": 0 if added == "-" else int(added),
+                "deleted": 0 if deleted == "-" else int(deleted),
+            })
+    return found
+
+
+def matches(path, globs):
+    return any(fnmatch(path, pattern) for pattern in globs)
+
+
+def ui_changed(files, config):
+    return any(UI.search(f["path"]) or matches(f["path"], config.get("ui_paths", [])) for f in files)
+
+
+def escalations(worktree, base, config):
+    """Why a person must decide, worked out from git alone."""
+    files = changes(worktree, base)
+    limits = config.get("limits", {})
+    max_lines = min(limits.get("max_changed_lines", MAX_CHANGED_LINES), MAX_CHANGED_LINES)
+    reasons = []
+    for item in files:
+        path = item["path"]
+        for name, pattern in PROTECTED:
+            if re.search(pattern, path, re.IGNORECASE):
+                reasons.append(f"touches {name}: {path}")
+                break
+        else:
+            if matches(path, config.get("protected_paths", [])):
+                reasons.append(f"touches a protected path: {path}")
+        if MANIFEST.search(path) and item["added"]:
+            reasons.append(f"a dependency may have been added: {path}")
+        if TEST.search(path):
+            reasons.extend(weakened(worktree, base, item))
+    lines = sum(
+        item["added"] + item["deleted"]
+        for item in files
+        if not (TEST.search(item["path"]) or NOT_PRODUCTION.search(item["path"])
+                or matches(item["path"], config.get("generated_paths", [])))
+    )
+    if lines > max_lines:
+        reasons.append(f"{lines} lines of production code changed; the limit is {max_lines}")
+    return reasons
+
+
+def weakened(worktree, base, item):
+    """A rough test: deleted files, fewer assertions or tests, or new skips."""
+    path = item["path"]
+    if item["status"] == "D":
+        return [f"a test file was deleted: {path}"]
+    diff = git(worktree, "diff", "--no-renames", "-U0", base, "HEAD", "--", path).splitlines()
+    added = [line[1:] for line in diff if line.startswith("+") and not line.startswith("+++")]
+    removed = [line[1:] for line in diff if line.startswith("-") and not line.startswith("---")]
+    check = re.compile(r"\bassert\w*|\bexpect\(|^\s*(async\s+)?def test_|^\s*(it|test)\(")
+    skip = re.compile(r"\b(skip|skipif|skipIf|xfail)\b|\.(skip|only)\(")
+    reasons = []
+    if sum(bool(check.search(line)) for line in removed) > sum(bool(check.search(line)) for line in added):
+        reasons.append(f"tests or assertions were removed: {path}")
+    if any(skip.search(line) for line in added):
+        reasons.append(f"a test skip was added: {path}")
+    return reasons

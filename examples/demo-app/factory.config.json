@@ -1,6 +1,8 @@
 {
   "commands": {
-    "test": "python -m pytest -q"
+    "test": "python -m pytest -q",
+    "lint": "ruff check .",
+    "typecheck": "mypy app"
   },
   "models": {
     "strong": "opus",
