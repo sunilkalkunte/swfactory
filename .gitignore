@@ -4,5 +4,10 @@ __pycache__/
 .venv/
 .factory/
 *.db
+.env
+.env.*
+!.env.example
+*.pem
+*.key
 .mypy_cache/
 .ruff_cache/

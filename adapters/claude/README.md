@@ -2,7 +2,8 @@
 
 Takes a requirement to a reviewed change. You approve a spec, an agent builds it in its own worktree, separate agents review the commit, and a script decides whether it would merge. A person merges, unless you turn on auto-merge.
 
-    /plugin install swfactory --marketplace sunilkalkunte/swfactory
+    /plugin marketplace add sunilkalkunte/swfactory
+    /plugin install swfactory@swfactory
 
 - `/swfactory:init` sets up a repository
 - `/swfactory:new "<requirement>"` writes a spec and stops for your approval

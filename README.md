@@ -8,6 +8,10 @@ A small software factory for [Claude Code](https://code.claude.com). It takes a 
 4. An approver checks each acceptance criterion, and a gate script reports **would merge** or **needs human**. With pull requests on, it opens one and waits for CI. **A person merges it**, unless you turn on [auto-merge](#auto-merge).
 5. Once the change is reviewed, you can test it through a [local link](docs/quickstart.md#test-a-change) to exactly the reviewed commit.
 
+swfactory is an independent project for Claude Code. It is not made or endorsed by Anthropic.
+
+It runs a repository's code and commands on your machine with your permissions, without a sandbox. Do not use it on code or requirements from someone you do not trust.
+
 Start with the [quickstart](docs/quickstart.md). A user interface can follow a task through [status files, an event log and a record of what each agent is doing](docs/status.md).
 
 ## Auto-merge
@@ -56,7 +60,7 @@ Do not run it in bypass permissions mode. Its scripts and hooks run with your pe
 
 Version 0.1, built-in reviewers only. Commands and checks are detected for Python and Node; other stacks work if you give the commands and edit the CI file. It has been run on macOS. Windows is not supported.
 
-On real GitHub, the generated CI file and opening a pull request from a build have each been run on a small Python repository. The `needs-human` label and CI for Node have not.
+On real GitHub, with a Python repository, the generated CI file, pull requests from builds, the `needs-human` label, one auto-merge and the record of merges made by hand have been run. CI for Node has not.
 
 For Python, a `.venv` or `venv` at the root of your main checkout is used for the builder, the checks and the preview without being activated. The folder a command runs in, and its `src` folder, are put first on `PYTHONPATH`, so a package installed there in editable mode is imported from the worktree. A package kept in any other folder is still imported from the main checkout, and so is one installed in an environment other than these two.
 
