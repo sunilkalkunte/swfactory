@@ -75,7 +75,7 @@ To have low risk changes that pass merge on their own, answer yes when `init` as
     "pr": true,
     "auto_merge": true
 
-It needs the ruleset from step 3, with the up-to-date setting, so private repositories may need a paid plan. It merges only if the branch on GitHub is where the build started, so push your branch before building. If another change is merged while a build runs, that pull request waits for you. See [what has to hold](../README.md#auto-merge).
+It needs the ruleset from step 3, with the up-to-date setting, so private repositories may need a paid plan. It merges only if the branch on GitHub is where the build started, so `build` stops at the start if yours differs, for a change that could merge itself. If another change is merged while a build runs, that pull request waits for you. See [what has to hold](../README.md#auto-merge).
 
 ## Teammates
 

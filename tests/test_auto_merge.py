@@ -105,6 +105,45 @@ class Merges(MergeTest):
         self.assertIn("could not be confirmed", done.stderr)
 
 
+class BeforeTheBuild(MergeTest):
+    def start(self, *args, risk="low"):
+        self.write(".factory/001-x/spec.md", SPEC.replace("risk: low", f"risk: {risk}"))
+        self.approve()
+        return self.script("checks.py", "start", "001-x", *args)
+
+    def assertStopped(self, done, why):
+        self.assertEqual(done.returncode, 2, done.stdout)
+        self.assertIn(why, done.stderr)
+        self.assertFalse(self.tree.exists())
+        self.assertEqual(self.git("branch", "--list", "factory/001-x"), "")
+
+    def unpushed(self):
+        self.write("docs/note.md", "x\n")
+        self.commit("note")
+
+    def test_stops_when_there_are_unpushed_commits(self):
+        self.unpushed()
+        self.assertStopped(self.start(), "has commits that GitHub does not")
+
+    def test_stops_when_github_is_ahead(self):
+        self.unpushed()
+        self.git("push", "-q", "origin", "main")
+        self.git("reset", "-q", "--hard", "HEAD~1")
+        self.assertStopped(self.start(), "has commits that yours does not")
+
+    def test_the_person_can_build_anyway(self):
+        self.unpushed()
+        self.assertEqual(self.start("--anyway").returncode, 0)
+
+    def test_a_change_that_would_not_merge_itself_is_not_stopped(self):
+        self.unpushed()
+        self.assertEqual(self.start(risk="high").returncode, 0)
+
+    def test_a_remote_that_cannot_be_asked_does_not_stop_it(self):
+        self.git("remote", "set-url", "origin", str(self.temp / "gone.git"))
+        self.assertEqual(self.start().returncode, 0)
+
+
 class Refuses(MergeTest):
     def test_high_risk(self):
         self.assertNotMerged("does not say risk: low", risk="high")

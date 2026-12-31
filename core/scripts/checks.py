@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Start a build and check each commit.
 
-    checks.py start <id>   make the worktree for an approved spec
+    checks.py start <id> [--anyway]   make the worktree for an approved spec
     checks.py run <id>     run the checks on the worktree's commit
+
+start refuses a change that could merge itself when the branch on GitHub is not at the same commit, because
+the merge would be refused after the whole build. --anyway builds it for a person to merge.
 
 Exit codes: 0 passed, 1 a check failed, 2 cannot go on.
 """
@@ -12,13 +15,36 @@ import subprocess
 import sys
 
 from common import (CONFIG, MAX_ROUNDS, FactoryError, approval_problem, changes, git, in_venv, load_config,
-                    main_root, production_lines, read_json, rounds, run_dir, ui_changed, with_venv, write_json)
+                    low_risk, main_root, production_lines, read_json, rounds, run_dir, ui_changed, with_venv, write_json)
 from status import record
 
 OUTPUT_LIMIT = 20000
 
 
-def start(root, feature):
+def behind_or_ahead(root, branch, base):
+    """Why auto-merge would refuse a build from this commit, or None if the branch on GitHub is at it."""
+    try:
+        done = subprocess.run(["git", "-C", str(root), "ls-remote", "origin", f"refs/heads/{branch}"],
+                              capture_output=True, text=True, timeout=30,
+                              env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+    except subprocess.TimeoutExpired:
+        return None
+    if done.returncode:
+        return None  # GitHub cannot be asked now; the merge checks again
+    head = done.stdout.split()[0] if done.stdout.split() else ""
+    if head == base:
+        return None
+    if not head:
+        return f"{branch} is not on GitHub yet. Push it"
+    ahead = subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", head, base],
+                           capture_output=True).returncode == 0
+    if ahead:
+        return (f"your {branch} has commits that GitHub does not. Get them onto GitHub, through a pull request "
+                f"if {branch} is protected, then run git pull --rebase")
+    return f"{branch} on GitHub has commits that yours does not. Run git pull --rebase"
+
+
+def start(root, feature, anyway=False):
     run = run_dir(root, feature)
     problem = approval_problem(root, feature)
     if problem:
@@ -30,11 +56,17 @@ def start(root, feature):
     if not base_branch:
         raise FactoryError("check out a branch first; HEAD is detached")
     base = git(root, "rev-parse", "HEAD").strip()
-    load_config(root, base)  # fails if the config is not committed
+    config = load_config(root, base)  # fails if the config is not committed
+    spec = (run / "spec.md").read_text(encoding="utf-8")
+    if not anyway and config.get("auto_merge") is True and config.get("pr") is True and low_risk(spec):
+        differs = behind_or_ahead(root, base_branch, base)
+        if differs:
+            raise FactoryError(f"nothing was started. This change could merge itself, but {differs}. Or run "
+                               f"checks.py start {feature} --anyway to build it and merge it yourself")
     git(root, "worktree", "add", str(worktree), "-b", f"factory/{feature}")
     write_json(run / "run.json", {"id": feature, "base": base, "base_branch": base_branch})
     record(root, feature, "build_started", "checks")
-    commands = load_config(root, base).get("commands", {})
+    commands = config.get("commands", {})
     return {"worktree": str(worktree), "spec": str(run / "spec.md"), "base": base,
             "commands": {name: in_venv(root, command) for name, command in commands.items()}}
 
@@ -99,12 +131,15 @@ def run_checks(root, feature):
 
 
 def main(argv):
+    anyway = argv[:1] == ["start"] and argv[2:] == ["--anyway"]
+    if anyway:
+        argv = argv[:2]
     if len(argv) != 2 or argv[0] not in ("start", "run"):
         print(__doc__, file=sys.stderr)
         return 2
     try:
         root = main_root(".")
-        output = (start if argv[0] == "start" else run_checks)(root, argv[1])
+        output = start(root, argv[1], anyway) if argv[0] == "start" else run_checks(root, argv[1])
     except (FactoryError, ValueError) as error:
         print(f"Cannot go on: {error}", file=sys.stderr)
         return 2

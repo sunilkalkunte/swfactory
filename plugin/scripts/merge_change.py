@@ -11,10 +11,9 @@ It has no command of its own. Every condition is checked again, live, at the mom
 - a ruleset on the branch requires a pull request, the checks job and an up-to-date branch.
 """
 import json
-import re
 import subprocess
 
-from common import FactoryError, git, load_config, read_json, run_dir, write_json
+from common import FactoryError, git, load_config, low_risk, read_json, run_dir, write_json
 from gate import evaluate
 from init import ruleset
 from status import record
@@ -44,9 +43,7 @@ def refusals(root, feature, state, sha):
     if result["sha"] != sha or result["result"] != "would merge":
         found.append("the gate does not say would merge for this commit")
     spec = (run / "spec.md").read_text(encoding="utf-8")
-    # The frontmatter only: the requirement is copied into the body word for word and can say anything.
-    frontmatter = spec.split("\n---", 1)[0] if spec.startswith("---\n") else ""
-    if re.findall(r"^risk:(.*)$", frontmatter, re.MULTILINE) != [" low"]:
+    if not low_risk(spec):
         found.append("the spec does not say risk: low")
 
     runs = json.loads(gh(worktree, "api", f"repos/{{owner}}/{{repo}}/commits/{sha}/check-runs"))["check_runs"]

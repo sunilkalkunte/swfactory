@@ -182,6 +182,12 @@ def spec_hash(text):
     return hashlib.sha256(kept.strip().encode("utf-8")).hexdigest()
 
 
+def low_risk(spec):
+    """Whether the frontmatter says risk: low. The body holds the requirement word for word and can say anything."""
+    frontmatter = spec.split("\n---", 1)[0] if spec.startswith("---\n") else ""
+    return re.findall(r"^risk:(.*)$", frontmatter, re.MULTILINE) == [" low"]
+
+
 def open_questions(text):
     _, found, rest = text.partition("\n## Open questions")
     body = rest.split("\n## ")[0].strip().strip("-* .").lower()
