@@ -60,7 +60,7 @@ The result is **would merge** or **needs human**, with reasons. Nothing is merge
 
 ### Test a change
 
-The result has a `Test:` line. It says ready only when checks passed, every reviewer and the approver reported on the same commit, nothing is blocking and every acceptance criterion is met. A change can be ready and still need you to decide.
+The result has a `Test:` line. It says ready only when checks passed, every reviewer and the approver reported on the same commit, nothing is blocking and every acceptance criterion is met or is one that only you can check. Those are listed for you to try, and such a change does not merge itself. A change can be ready and still need you to decide.
 
 For a web app, give `init` a preview command with `{port}` in it, or add it to `factory.config.json` yourself and commit it before the build:
 
@@ -92,4 +92,17 @@ The committed `.claude/settings.json` turns the plugin on but does not download 
 
 ## Updating
 
-    claude plugin update swfactory@swfactory
+While the version number stays the same, `claude plugin update` fetches nothing. Reinstall instead:
+
+    claude plugin uninstall swfactory@swfactory
+    claude plugin marketplace update swfactory
+    claude plugin install swfactory@swfactory
+
+In a repository that has it installed with project scope, also run the first and last of these there with `--scope project`, or the old copy stays.
+
+## Removing
+
+    claude plugin uninstall swfactory@swfactory
+    claude plugin marketplace remove swfactory
+
+Run the first with `--scope project` too in each repository that has it. Then, in each repository you set up, delete `factory.config.json`, `.github/workflows/factory-ci.yml`, the `.factory/` folder and its line in `.gitignore`, and take the `swfactory` entries out of `.claude/settings.json`. Remove any `factory/` branches and worktrees you no longer want, and take `checks` out of the branch ruleset, or pull requests will wait for it.

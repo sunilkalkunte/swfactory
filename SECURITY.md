@@ -30,8 +30,6 @@ The hook's check has been run with the terminal version on macOS, not the deskto
 
 A person's own session is refused if it was started from inside Claude Code.
 
-## The boundary on GitHub
-
 ## The test link is not a sandbox
 
 `preview.py` runs the reviewed commit's app with your permissions. It passes on only basic environment variables, but the app can still read your files, including whatever data your own copy of it uses. It stops an app that answers on this machine's network address; it does not check every address, such as IPv6 ones, and other programs on your machine can reach the link. A change that a person must decide is labelled, so read it before you run it.
@@ -40,7 +38,7 @@ A person's own session is refused if it was started from inside Claude Code.
 
 With `"auto_merge": true`, `publish.py` can merge without anyone looking. The build session runs `publish.py`, so an agent can cause a merge of anything whose records say it passed. The conditions are checked again at the moment of merge, but the verdicts, the builder record and your approval are local files that a script can write. The guard blocks running the merge script directly; it has the same limits as the rest of the guard. Leave auto-merge off where a bad merge matters more than the time it saves.
 
-## The default branch
+## The boundary on GitHub
 
 Protect your default branch with a ruleset that requires a pull request, the `checks` job and an up-to-date branch. It stops a direct push and a merge with failing checks. It does not prove that the AI reviews or your approval happened, and an agent using your credentials can merge a passing pull request or edit the ruleset.
 
@@ -49,6 +47,7 @@ The only hard stop is to run agents under a separate identity that cannot merge 
 ## What else to know
 
 - **Code runs with your permissions.** The checks run your commands on code the builder wrote, without a sandbox and with your environment. Do not build where secrets are within reach that the code should not have.
+- **Untrusted contributions.** Do not build, check or preview code or requirements from someone you do not trust. The commands run it on your machine with your permissions, and its text can steer the agents.
 - **Repository text can steer agents.** Instructions planted in code, issues or a requirement may influence what an agent builds or how a reviewer judges it.
 - **Pull requests carry the details.** With `"pr": true`, the pull request body holds the spec and the reviewers' verdicts. On a public repository, anyone can read them.
 - **Your code goes to the model**, as in any Claude Code session.
@@ -61,3 +60,5 @@ An installed copy stays on its version until the version number changes. While i
     /plugin uninstall swfactory@swfactory
     /plugin marketplace update swfactory
     /plugin install swfactory@swfactory
+
+If a repository also has it installed with project scope, do the same there with `--scope project`, or the old copy stays.
