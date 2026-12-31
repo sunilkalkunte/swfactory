@@ -49,7 +49,7 @@ The only hard stop is to run agents under a separate identity that cannot merge 
 - **Code runs with your permissions.** The checks run your commands on code the builder wrote, without a sandbox. They get only basic environment variables and those named in `"env"`, but that is not a barrier: `HOME` is one of them, so files that hold credentials can still be read, and the builder's own shell, where it runs the same commands, gets your whole environment. Do not build where secrets are within reach that the code should not have.
 - **Untrusted contributions.** Do not build, check or preview code or requirements from someone you do not trust. The commands run it on your machine with your permissions, and its text can steer the agents.
 - **Repository text can steer agents.** Instructions planted in code, issues or a requirement may influence what an agent builds or how a reviewer judges it.
-- **Pull requests carry the details.** With `"pr": true`, the pull request body holds the spec and the reviewers' verdicts. On a public repository, anyone can read them.
+- **Pull requests carry details.** With `"pr": true`, the body of a pull request on a public repository holds verdicts, finding counts, which acceptance criteria were met and why a person must decide, including file paths. It leaves out the spec and everything the reviewers wrote; a private repository gets those too, as does a public one with `"pr_details": "full"`. The branch, its commit messages and the diff are public either way, and a repository made public later shows what its old pull requests said.
 - **Your code goes to the model**, as in any Claude Code session.
 - **Do not run the factory in bypass permissions mode.**
 

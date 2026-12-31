@@ -22,7 +22,7 @@ You want to learn how an AI SDLC works and give teams a path they can adopt. `sw
 4. Security, code and UI/UX reviewers run in parallel on the same commit. UI/UX runs only if UI files changed.
 5. Any blocking finding goes back to the builder. Every new commit voids earlier verdicts. **Maximum 3 rounds**, then escalate.
 6. The approver checks each acceptance criterion against the diff and verdicts. It can pass or escalate, never overrule a failed check.
-7. A gate script decides `would merge` or `needs human`. With pull requests on, the PR is opened with the spec and verdicts attached, CI is waited for, and a PR that needs a person is labelled `needs-human`. At level 2 a person merges; at level 3 a merge script does, when nothing needs a person. `gate.py` never merges.
+7. A gate script decides `would merge` or `needs human`. With pull requests on, the PR is opened with the verdicts (and, unless the repository is public, the spec and the reviewers' text), CI is waited for, and a PR that needs a person is labelled `needs-human`. At level 2 a person merges; at level 3 a merge script does, when nothing needs a person. `gate.py` never merges.
 
 Other commands: `/swfactory:init` (set up a repo), `/swfactory:approve <id>` (approve a spec), `/swfactory:status`, `/swfactory:stop`. Only a person can invoke them. The `swfactory:` prefix comes from shipping it as a plugin.
 

@@ -264,6 +264,11 @@ def rounds(run):
     return sorted(found, key=lambda item: item[0])
 
 
+def fixed_reason(reason):
+    """A gate reason without the reviewer's summary: an agent's own words could quote anything."""
+    return re.sub(r"^(\w+ verdict is \w+):.*", r"\1", reason, flags=re.DOTALL)
+
+
 def parse_verdict(text, reviewer):
     """The verdict in an agent's report, or None if it is not a well-formed one."""
     text = (text or "").strip()

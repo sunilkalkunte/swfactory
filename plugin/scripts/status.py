@@ -9,7 +9,7 @@ import re
 import sys
 from datetime import datetime, timezone
 
-from common import (CONFIG, approval_problem, load_config, parse_verdict, read_json, rounds, run_dir, spec_status,
+from common import (CONFIG, approval_problem, fixed_reason, load_config, parse_verdict, read_json, rounds, run_dir, spec_status,
                     worktrees, write_json)
 
 VERSION = 1
@@ -94,9 +94,7 @@ def build(root, feature, state=None):
         "checks": [{"name": r["name"], "exit_code": r["exit_code"]} for r in current["results"]] if current else [],
         "verdicts": verdicts,
         "changed_lines": current.get("changed_lines") if current else None,
-        # A verdict's summary is an agent's own words and could quote anything, so it is left out.
-        "reasons": [re.sub(r"^(\w+ verdict is \w+):.*", r"\1", reason, flags=re.DOTALL)
-                    for reason in result["reasons"]] if result else [],
+        "reasons": [fixed_reason(reason) for reason in result["reasons"]] if result else [],
         "ci": result.get("ci") if result else None,
         "pr": started.get("pr") if started else None,
         "updated": now(),
