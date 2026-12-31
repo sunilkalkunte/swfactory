@@ -56,7 +56,7 @@ Answer the questions, read the spec, then:
 
 Use the id that `new` printed. Run these in auto or default permission mode, never bypass.
 
-The result is **would merge** or **needs human**, with reasons. Nothing is merged for you unless you turn on auto-merge. Without pull requests, the change is on the `factory/<id>` branch, in `.factory/<id>/worktree`.
+The result is **would merge** or **needs human**, with reasons. Nothing is merged for you unless you turn on auto-merge, which is experimental. Without pull requests, the change is on the `factory/<id>` branch, in `.factory/<id>/worktree`.
 
 ### Test a change
 
@@ -89,14 +89,14 @@ If a check fails for want of a variable, the build cannot pick up a changed conf
 3. In `.factory/<id>/`, delete everything except `spec.md` and `approval.json`.
 4. Build again.
 
-## Auto-merge
+## Auto-merge (experimental)
 
 To have low risk changes that pass merge on their own, answer yes when `init` asks, or add to `factory.config.json` and commit:
 
     "pr": true,
     "auto_merge": true
 
-It needs the ruleset from step 3, with the up-to-date setting, so private repositories may need a paid plan. It merges only if the branch on GitHub is where the build started, so `build` stops at the start if yours differs, for a change that could merge itself. If another change is merged while a build runs, that pull request waits for you. See [what has to hold](../README.md#auto-merge).
+It needs the ruleset from step 3, with the up-to-date setting, so private repositories may need a paid plan. It merges only if the branch on GitHub is where the build started, so `build` stops at the start if yours differs, for a change that could merge itself. If another change is merged while a build runs, that pull request waits for you. See [what has to hold](../README.md#auto-merge-experimental).
 
 ## Teammates
 

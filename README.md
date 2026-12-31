@@ -5,7 +5,7 @@ A small software factory for [Claude Code](https://code.claude.com). It takes a 
 1. `/swfactory:new "<requirement>"`: a spec writer asks its questions and writes a spec with numbered acceptance criteria. It stops.
 2. `/swfactory:approve <id>`: you approve it.
 3. `/swfactory:build <id>`: a builder works on its own branch and worktree, tests first. A script runs your tests, lint, type check and a secret scan. Security, code and UI reviewers read the same commit. Findings go back to the builder, for 3 rounds at most. A builder that says it is unsure is still reviewed, and the change goes to a person.
-4. An approver checks each acceptance criterion, and a gate script reports **would merge** or **needs human**. With pull requests on, it opens one and waits for CI. **A person merges it**, unless you turn on [auto-merge](#auto-merge).
+4. An approver checks each acceptance criterion, and a gate script reports **would merge** or **needs human**. With pull requests on, it opens one and waits for CI. **A person merges it**, unless you turn on [auto-merge](#auto-merge-experimental), which is experimental.
 5. Once the change is reviewed, you can test it through a [local link](docs/quickstart.md#test-a-change) to exactly the reviewed commit.
 
 swfactory is an independent project for Claude Code. It is not made or endorsed by Anthropic.
@@ -14,7 +14,9 @@ It runs a repository's code and commands on your machine with your permissions, 
 
 Start with the [quickstart](docs/quickstart.md). A user interface can follow a task through [status files, an event log and a record of what each agent is doing](docs/status.md).
 
-## Auto-merge
+## Auto-merge (experimental)
+
+Auto-merge has had little use on real repositories, and its rules may change.
 
 Off unless `factory.config.json` says `"auto_merge": true` and `"pr": true`. The pull request is then squash merged when all of these hold, checked again at that moment:
 

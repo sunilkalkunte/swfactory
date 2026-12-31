@@ -22,7 +22,7 @@ You want to learn how an AI SDLC works and give teams a path they can adopt. `sw
 4. Security, code and UI/UX reviewers run in parallel on the same commit. UI/UX runs only if UI files changed.
 5. Any blocking finding goes back to the builder. Every new commit voids earlier verdicts. **Maximum 3 rounds**, then escalate.
 6. The approver checks each acceptance criterion against the diff and verdicts. It can pass or escalate, never overrule a failed check.
-7. A gate script decides `would merge` or `needs human`. With pull requests on, the PR is opened with the verdicts (and, unless the repository is public, the spec and the reviewers' text), CI is waited for, and a PR that needs a person is labelled `needs-human`. At level 2 a person merges; at level 3 a merge script does, when nothing needs a person. `gate.py` never merges.
+7. A gate script decides `would merge` or `needs human`. With pull requests on, the PR is opened with the verdicts (and, unless the repository is public, the spec and the reviewers' text), CI is waited for, and a PR that needs a person is labelled `needs-human`. At level 2 a person merges; at level 3, which is experimental, a merge script does, when nothing needs a person. `gate.py` never merges.
 
 Other commands: `/swfactory:init` (set up a repo), `/swfactory:approve <id>` (approve a spec), `/swfactory:status`, `/swfactory:stop`. Only a person can invoke them. The `swfactory:` prefix comes from shipping it as a plugin.
 
@@ -169,7 +169,7 @@ The planted defects for testing the factory live on a separate branch.
 | --- | --- | --- | --- |
 | 1. Assist | Spec and reviews | A person | Specs and findings are useful |
 | 2. Gated (default) | Full loop, reports the gate result | A person | 10 features with agreed verdicts |
-| 3. Auto-merge (opt-in, `"auto_merge": true`) | Merges a change whose spec says `risk: low` and that the gate says would merge | The merge script, after CI | Stays on while no bugs slip through |
+| 3. Auto-merge (experimental, opt-in with `"auto_merge": true`) | Merges a change whose spec says `risk: low` and that the gate says would merge | The merge script, after CI | Stays on while no bugs slip through |
 
 **Rules for a public repo:**
 
@@ -208,7 +208,7 @@ Crewboard is a separate repo and an optional UI that works only through swfactor
 `gate.py` only decides. A separate merge script, `merge_change.py`, does the merge:
 
 - **Level 2** (the default): a person merges, on GitHub or later through the control interface.
-- **Level 3**, per repository with `"auto_merge": true`: `publish.py` calls it after CI, only when the spec says `risk: low` and the gate says `would merge`. UI changes merge like any other and are tested afterwards.
+- **Level 3** (experimental), per repository with `"auto_merge": true`: `publish.py` calls it after CI, only when the spec says `risk: low` and the gate says `would merge`. UI changes merge like any other and are tested afterwards.
 
 Level 3 was planned for after 10 features with agreed verdicts and was turned on as an option before that, so there is no record yet of how often the gate is right.
 
