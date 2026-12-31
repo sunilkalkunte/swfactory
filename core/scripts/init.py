@@ -13,7 +13,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from common import CONFIG, MAX_CHANGED_LINES, NOT_PRODUCTION, TEST, FactoryError, git, in_venv, main_root, venv
+from common import (CONFIG, MAX_CHANGED_LINES, NOT_PRODUCTION, TEST, FactoryError, git, limited_environment,
+                    listed_variables, main_root, venv, with_venv)
 
 CI = ".github/workflows/factory-ci.yml"
 SETTINGS = ".claude/settings.json"
@@ -227,8 +228,6 @@ def detect(root):
         "branch": branch,
         "guarded_branch": branch in GUARDED_BRANCHES,
         "commands": detect_commands(root),
-        # Put this before a command to run it as a build will. Never write it into the config.
-        "run_prefix": in_venv(root, "", root) if venv(root) else "",
         "tools": {name: bool(shutil.which(name)) for name in ("gitleaks", "gh")},
         "github_remote": github,
         "pr_default": github and bool(shutil.which("gh")),
@@ -238,13 +237,29 @@ def detect(root):
     }
 
 
-def check_answers(answers):
+def try_commands(root, answers):
+    """Run each command with what a build's checks will see, so that a variable it needs shows up now."""
+    env = with_venv(root, limited_environment(answers), root)
+    results = {}
+    for name, command in answers["commands"].items():
+        done = subprocess.run(command, cwd=root, env=env, shell=True, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True, errors="replace")
+        results[name] = {"exit_code": done.returncode, "output": done.stdout[-4000:]}
+    return results
+
+
+def check_commands(answers):
     if not isinstance(answers, dict):
         raise FactoryError("the answers must be a JSON object")
     commands = answers.get("commands")
     if not (isinstance(commands, dict) and commands
             and all(isinstance(c, str) and c.strip() for c in commands.values())):
         raise FactoryError("give at least one command, each a non-empty string")
+    listed_variables(answers)
+
+
+def check_answers(answers):
+    check_commands(answers)
     if not isinstance(answers.get("pr"), bool):
         raise FactoryError('"pr" must be true or false')
     preview = answers.get("preview")
@@ -284,7 +299,8 @@ def write(root, answers):
     workflow = workflow.replace("          # swfactory:python\n", "".join(f"          {line}\n" for line in steps))
     ignore = read_text(root / ".gitignore")
     config = {"commands": answers["commands"], "models": MODELS,
-              "limits": {"max_changed_lines": answers["max_changed_lines"]}, "pr": answers["pr"]}
+              "limits": {"max_changed_lines": answers["max_changed_lines"]}, "pr": answers["pr"],
+              "env": listed_variables(answers)}
     if answers.get("auto_merge"):
         config["auto_merge"] = True
     if answers.get("preview"):
@@ -316,18 +332,29 @@ def write(root, answers):
     for name in not_installed(answers["commands"]):
         warnings.append(f"the CI file installs nothing called {name}; add it there unless your dependencies or "
                         "the runner provide it")
+    if config["env"]:
+        warnings.append(f"CI does not get {', '.join(config['env'])} by itself; set each in the CI file")
     if not shutil.which("gitleaks"):
         warnings.append("gitleaks is not installed; every build will fail its secret scan until it is")
     return {"written": list(files), "warnings": warnings}
 
 
 def main(argv):
-    if argv not in (["detect"], ["write"]):
+    if argv not in (["detect"], ["try"], ["write"]):
         print(__doc__, file=sys.stderr)
         return 2
     try:
         root = repository()
-        output = detect(root) if argv == ["detect"] else write(root, json.load(sys.stdin))
+        if argv == ["detect"]:
+            output = detect(root)
+        elif argv == ["write"]:
+            output = write(root, json.load(sys.stdin))
+        else:
+            answers = json.load(sys.stdin)
+            if not isinstance(answers, dict):
+                raise FactoryError("the answers must be a JSON object")
+            check_commands(answers)
+            output = try_commands(root, answers)
     except (FactoryError, ValueError, OSError) as error:
         print(f"Cannot go on: {error}", file=sys.stderr)
         return 2

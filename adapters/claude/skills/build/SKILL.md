@@ -68,4 +68,4 @@ Run `publish.py` first, so a merge is settled before testing. If the gate gives 
 
 ## Report
 
-Report the result and its reasons, the branch and SHA, rounds used, each verdict with its advisory findings, anything the builder was unsure of or disputed, the pull request if there is one, the command to see the diff, and `git worktree remove .factory/<id>/worktree` to clean up once testing is done. Say what was pushed, whether it was merged and if not why, and whether CI was checked.
+If a check failed and the checks file has a `note`, pass it on. Report the result and its reasons, the branch and SHA, rounds used, each verdict with its advisory findings, anything the builder was unsure of or disputed, the pull request if there is one, the command to see the diff, and `git worktree remove .factory/<id>/worktree` to clean up once testing is done. Say what was pushed, whether it was merged and if not why, and whether CI was checked.
