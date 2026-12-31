@@ -22,7 +22,7 @@ Both carry a `version`, now `1`. It changes if a field changes meaning or goes; 
 | `waiting_for_ci` | The pull request is open and CI is running | [example](examples/status/waiting_for_ci.json) |
 | `would_merge` | The gate says it would merge. A person merges it, or auto-merge tries to | [example](examples/status/would_merge.json) |
 | `needs_human` | A person must decide; `reasons` says why | [example](examples/status/needs_human.json) |
-| `merged` | Auto-merge merged the pull request | [example](examples/status/merged.json) |
+| `merged` | The pull request was merged, by auto-merge or by a person | [example](examples/status/merged.json) |
 
 An [example event log](examples/events.jsonl) is also given.
 
@@ -33,7 +33,7 @@ An [example event log](examples/events.jsonl) is also given.
 - **While the builder is fixing findings, the state stays `reviewing` or `checks_failed`** until the next checks start.
 - **If opening the pull request fails**, the state is `needs_human` with a `pull_request` event whose result is `failed`. `reasons` can then be empty: the error text is shown in the session only, as it can hold a token.
 - **There is no state before the spec is written**, and none for stopped tasks yet.
-- **`merged` is recorded only for auto-merge.** A pull request a person merges stays `would_merge` or `needs_human`.
+- **A merge by a person is recorded later.** The task stays `would_merge` or `needs_human` until `/swfactory:new`, a build start or `scripts/sync.py` asks GitHub. The `merge` event has the actor `person`, and its time is when it was recorded, not when it was merged. It is recorded only if the pull request's head is the commit the gate decided on. A merge made without a pull request is not recorded.
 - **A `merge` event with the result `not merged`** leaves the state `would_merge`; the reasons are shown in the session only.
 - **The builder has no event of its own.** `checks_started` names the commit it made.
 - **`model` is the model the config asks for.** Claude Code does not tell a hook which model ran.

@@ -13,6 +13,7 @@ base() { git --git-dir="$GH_DIR/../origin.git" rev-parse main; }
 case "$*" in
   "pr create"*) touch "$GH_DIR/created";;
   "pr checks"*) exit 0;;
+  "pr view"*state,headRefOid,mergeCommit*) cat "$GH_DIR/now";;
   "pr view"*mergeCommit*) printf '{"mergeCommit":{"oid":"%s"}}' "$(base)";;
   "pr view"*baseRefName*) answer pr "{\"state\":\"OPEN\",\"headRefOid\":\"$(head)\",\"baseRefName\":\"main\"}";;
   "pr view"*headRefOid*) printf '{"url":"u","headRefOid":"%s"}' "$(head)";;
@@ -206,6 +207,76 @@ class Refuses(MergeTest):
     def test_a_merge_that_is_only_queued(self):
         self.says("queued", "")
         self.assertNotMerged("has not merged")
+
+
+class HandMerges(MergeTest):
+    def merged_by_hand(self, head=None, state="MERGED", tree="HEAD"):
+        """Build a high risk change, so it waits for a person, then squash it onto main as GitHub would."""
+        self.publish(risk="high")
+        worktree = self.run_dir / "worktree"
+        base = self.git("rev-parse", "main").strip()
+        files = self.git("-C", str(worktree), "rev-parse", f"{tree}^{{tree}}").strip()
+        self.commit = self.git("commit-tree", files, "-p", base, "-m", "squash").strip()
+        self.git("push", "-q", "origin", f"{self.commit}:refs/heads/main")
+        self.says("now", json.dumps({"state": state, "headRefOid": head or self.sha,
+                                     "mergeCommit": {"oid": self.commit}}))
+
+    def merges(self):
+        log = (self.repo / ".factory" / "events.jsonl").read_text().splitlines()
+        return [(e["actor"], e["result"]) for e in map(json.loads, log) if e["action"] == "merge"]
+
+    def merged(self):
+        return json.loads((self.run_dir / "run.json").read_text()).get("merged")
+
+    def test_it_is_recorded_once(self):
+        self.merged_by_hand()
+        main = self.git("rev-parse", "main")
+        self.assertIn("001-x: recorded as merged", self.script("sync.py").stdout)
+        self.assertIn("Nothing new", self.script("sync.py").stdout)
+        self.assertEqual(self.state(), "merged")
+        self.assertEqual(self.merged(), {"sha": self.sha, "commit": self.commit, "identical": True})
+        self.assertEqual(self.merges()[-1], ("person", "merged"))
+        self.assertEqual(self.merges().count(("person", "merged")), 1)
+        self.assertEqual(self.git("rev-parse", "main"), main)  # no branch is moved
+        self.assertFalse((self.github / "merged").exists())
+
+    def test_files_that_differ_are_said_to_differ(self):
+        self.merged_by_hand(tree="HEAD~1")
+        self.script("sync.py")
+        self.assertFalse(self.merged()["identical"])
+
+    def test_another_head_is_not_recorded(self):
+        self.merged_by_hand(head="0" * 40)
+        self.assertIn("did not see", self.script("sync.py").stdout)
+        self.assertIsNone(self.merged())
+        self.assertNotEqual(self.state(), "merged")
+
+    def test_an_open_pull_request_is_left_alone(self):
+        self.merged_by_hand(state="OPEN")
+        self.assertIn("Nothing new", self.script("sync.py").stdout)
+        self.assertIsNone(self.merged())
+
+    def test_no_answer_from_github_stops_nothing(self):
+        self.merged_by_hand()
+        (self.github / "now").unlink()
+        done = self.script("sync.py")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("could not check", done.stdout)
+        self.assertIsNone(self.merged())
+
+    def test_starting_the_next_build_records_it(self):
+        self.merged_by_hand()
+        self.git("pull", "-q", "--ff-only", "origin", "main")
+        self.write(".factory/002-y/spec.md", SPEC.replace("001-x", "002-y"))
+        self.script("record_approval.py", event={"cwd": str(self.repo), "command_source": "plugin",
+                    "command_name": "swfactory:approve", "command_args": "002-y"})
+        spec = self.repo / ".factory/002-y/spec.md"
+        spec.write_text(spec.read_text().replace("status: draft", "status: approved"))
+        done = self.script("checks.py", "start", "002-y")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        json.loads(done.stdout)
+        self.assertIn("001-x: recorded as merged", done.stderr)
+        self.assertEqual(self.state(), "merged")
 
 
 class OptedOut(MergeTest):

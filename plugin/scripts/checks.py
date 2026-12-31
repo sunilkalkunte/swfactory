@@ -17,6 +17,7 @@ import sys
 from common import (CONFIG, MAX_ROUNDS, FactoryError, approval_problem, changes, git, in_venv, load_config,
                     low_risk, main_root, production_lines, read_json, rounds, run_dir, ui_changed, with_venv, write_json)
 from status import record
+from sync import refresh
 
 OUTPUT_LIMIT = 20000
 
@@ -139,6 +140,9 @@ def main(argv):
         return 2
     try:
         root = main_root(".")
+        if argv[0] == "start":
+            for line in refresh(root):
+                print(line, file=sys.stderr)  # stdout is the JSON the build reads
         output = start(root, argv[1], anyway) if argv[0] == "start" else run_checks(root, argv[1])
     except (FactoryError, ValueError) as error:
         print(f"Cannot go on: {error}", file=sys.stderr)
