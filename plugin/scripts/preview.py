@@ -94,7 +94,7 @@ def serve(root, feature, command, result):
     app = None
     try:
         port = free_port()
-        env = with_venv(root, {name: os.environ[name] for name in KEPT if name in os.environ})
+        env = with_venv(root, {name: os.environ[name] for name in KEPT if name in os.environ}, folder)
         env.update(PORT=str(port), PYTHONDONTWRITEBYTECODE="1")
         app = subprocess.Popen(command.replace("{port}", str(port)), shell=True, cwd=folder, env=env,
                                start_new_session=True)

@@ -58,7 +58,7 @@ Version 0.1, built-in reviewers only. Commands and checks are detected for Pytho
 
 On real GitHub, the generated CI file and opening a pull request from a build have each been run on a small Python repository. The `needs-human` label and CI for Node have not.
 
-For Python, a `.venv` or `venv` at the root of your main checkout is used for the builder, the checks and the preview without being activated. A package installed there in editable mode still points at the main checkout, not the worktree.
+For Python, a `.venv` or `venv` at the root of your main checkout is used for the builder, the checks and the preview without being activated. The folder a command runs in, and its `src` folder, are put first on `PYTHONPATH`, so a package installed there in editable mode is imported from the worktree. A package kept in any other folder is still imported from the main checkout, and so is one installed in an environment other than these two.
 
 For Node, only npm has been tried, not pnpm or yarn. Checks run in a worktree inside your repository and use the `node_modules` of your main checkout, so install dependencies there first.
 

@@ -91,27 +91,34 @@ def venv(root):
     return None
 
 
-def with_venv(root, environ):
+def import_path(folder, inherited):
+    """PYTHONPATH with the folder's own code first, so an editable install cannot send imports elsewhere."""
+    return os.pathsep.join(filter(None, [str(Path(folder) / "src"), str(folder), inherited]))
+
+
+def with_venv(root, environ, tree):
     """The environment for a project command, with the repository's virtual environment first.
 
     A worktree has none of its own, so this is what lets a command there find the tools installed in
-    the main checkout, whether or not the person activated it.
+    the main checkout, whether or not the person activated it. tree is the folder the command runs in.
     """
     env = dict(environ)
     folder = venv(root)
     if folder:
         env["VIRTUAL_ENV"] = str(folder)
         env["PATH"] = os.pathsep.join(filter(None, [str(folder / "bin"), env.get("PATH")]))
+        env["PYTHONPATH"] = import_path(tree, env.get("PYTHONPATH"))
     return env
 
 
-def in_venv(root, command):
+def in_venv(root, command, tree):
     """The same for a command that an agent will type into its own shell."""
     folder = venv(root)
     if not folder or not isinstance(command, str):
         return command
     return (f"export VIRTUAL_ENV={shlex.quote(str(folder))} "
-            f"PATH={shlex.quote(str(folder / 'bin'))}:\"$PATH\" && {command}")
+            f"PATH={shlex.quote(str(folder / 'bin'))}:\"$PATH\" "
+            f"PYTHONPATH={shlex.quote(import_path(tree, os.environ.get('PYTHONPATH')))} && {command}")
 
 
 def git(cwd, *args):

@@ -69,7 +69,7 @@ def start(root, feature, anyway=False):
     record(root, feature, "build_started", "checks")
     commands = config.get("commands", {})
     return {"worktree": str(worktree), "spec": str(run / "spec.md"), "base": base,
-            "commands": {name: in_venv(root, command) for name, command in commands.items()}}
+            "commands": {name: in_venv(root, command, worktree) for name, command in commands.items()}}
 
 
 def shell(name, command, cwd, env=None):
@@ -114,7 +114,7 @@ def run_checks(root, feature):
         raise FactoryError(f"{CONFIG} at the base commit lists no commands")
 
     record(root, feature, "checks_started", "checks", commit=sha, state="checking")
-    env = with_venv(root, os.environ)
+    env = with_venv(root, os.environ, worktree)
     results = [shell(name, command, worktree, env) for name, command in commands.items()]
     results.append(secret_scan(worktree, base))
     passed = all(result["exit_code"] == 0 for result in results)
