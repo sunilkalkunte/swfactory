@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from common import (BUILTIN_REVIEWERS, FactoryError, approval_problem, changes, escalations, git, load_config,
-                    main_root, parse_verdict, read_json, rounds, run_dir, ui_changed, write_json)
+                    low_risk, main_root, parse_verdict, read_json, rounds, run_dir, ui_changed, write_json)
 from status import record
 
 
@@ -38,6 +38,10 @@ def evaluate(root, feature):
     config = load_config(root, base)
     result["test"]["preview"] = bool(config.get("preview"))
     sha = result["sha"] = git(worktree, "rev-parse", "HEAD").strip()
+    spec = run / "spec.md"
+    # Not a reason: the change can still pass. It only says why nothing will merge it.
+    result["held_by_risk"] = (config.get("auto_merge") is True and config.get("pr") is True
+                              and spec.is_file() and not low_risk(spec.read_text(encoding="utf-8")))
 
     invalid = approval_problem(root, feature)
     if invalid:
@@ -116,6 +120,8 @@ def report(result, public=False):
     lines = [f"# {result['id']}: {result['result']}", "", f"- Commit: {result['sha']}",
              f"- Rounds used: {result['round']}", f"- CI: {result['ci']}", f"- Test: {testing(result, public)}",
              "", "## Verdicts", ""]
+    if result.get("held_by_risk") and result["result"] == "would merge":
+        lines.insert(-3, "- Auto-merge: no. The spec does not say risk: low, so a person merges it")
     lines += [f"- {name}: {verdict}" for name, verdict in result["verdicts"].items()] or ["- none"]
     lines += ["", "## Reasons a person must decide", ""]
     lines += [f"- {reason}" for reason in result["reasons"]] or ["- none"]

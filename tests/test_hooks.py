@@ -163,6 +163,17 @@ class SaveVerdict(RepoTest):
             self.verdict("code", self.sha, event=event)
             self.assertEqual(json.loads(self.saved.read_text())["verdict"], "pass")
 
+    def logged(self):
+        log = (self.repo / ".factory" / "events.jsonl").read_text().splitlines()
+        return [json.loads(line)["result"] for line in log if '"verdict"' in line]
+
+    def test_a_report_that_arrives_by_both_routes_is_logged_once(self):
+        for event in ("PostToolUse", "SubagentStop"):
+            self.verdict("code", self.sha, event=event)
+        self.assertEqual(self.logged(), ["pass"])
+        self.verdict("code", self.sha, "changes")
+        self.assertEqual(self.logged(), ["pass", "changes"])
+
     def test_the_strictest_verdict_wins(self):
         self.verdict("code", self.sha, "changes")
         self.verdict("code", self.sha, "pass")

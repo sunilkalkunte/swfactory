@@ -145,6 +145,19 @@ class BeforeTheBuild(MergeTest):
 
 
 class Refuses(MergeTest):
+    def test_the_report_says_that_high_risk_stopped_it(self):
+        done = self.publish(risk="high")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        for name in ("result.md", "pr-body.md"):
+            text = (self.run_dir / name).read_text()
+            self.assertIn("would merge", text)
+            self.assertIn("Auto-merge: no. The spec does not say risk: low", text)
+        self.assertNotIn("--add-label", (self.github / "log").read_text())
+
+    def test_the_report_of_a_low_risk_change_does_not_say_so(self):
+        self.publish()
+        self.assertNotIn("Auto-merge:", (self.run_dir / "result.md").read_text())
+
     def test_high_risk(self):
         self.assertNotMerged("does not say risk: low", risk="high")
 
@@ -196,6 +209,14 @@ class Refuses(MergeTest):
 
 
 class OptedOut(MergeTest):
+    def test_high_risk_says_nothing_about_auto_merge(self):
+        self.config = dict(self.config, auto_merge=False)
+        self.write("factory.config.json", json.dumps(self.config))
+        self.git("commit", "-qam", "opt out")
+        self.git("push", "-q", "origin", "main")
+        self.publish(risk="high")
+        self.assertNotIn("Auto-merge:", (self.run_dir / "result.md").read_text())
+
     config = {"commands": {"test": "true"}, "pr": True}
 
     def test_nothing_is_merged(self):

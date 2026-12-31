@@ -69,6 +69,9 @@ def save(event):
             # The strictest verdict for a commit wins.
             if saved and STRICTNESS.get(saved.get("verdict"), 0) > STRICTNESS[verdict["verdict"]]:
                 return None
+            # A report can arrive by both routes. Log it once.
+            if saved == verdict:
+                return target
             write_json(target, verdict)
             record(trees[0]["path"], feature, "verdict", reviewer, verdict["verdict"], verdict["sha"])
             return target

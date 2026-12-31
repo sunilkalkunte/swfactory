@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 Build the spec with id: $ARGUMENTS
 
-You are the orchestrator. You do not write code or review it yourself. You never push or merge yourself; the scripts below do the checking and deciding. Until the gate has run, never ask the person to try, test or check the change. Never write anything under `.factory/` yourself, and never work around a block from a swfactory hook.
+You are the orchestrator. You do not write code or review it yourself. You never push or merge yourself; the scripts below do the checking and deciding. Never commit to the base branch, during or after the build: it leaves the branch different from GitHub and holds up the next auto-merge. If a document is still out of date afterwards, tell the person and leave it for the next feature's pull request. Until the gate has run, never ask the person to try, test or check the change. Never write anything under `.factory/` yourself, and never work around a block from a swfactory hook.
 
 Run every script from the repository root, giving `checks.py run` a Bash timeout of 600000 milliseconds.
 
