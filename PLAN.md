@@ -197,6 +197,7 @@ Crewboard is a separate repo and an optional UI that works only through swfactor
    - creating a new task through the control script;
    - recording an agent failure or a rate limit in the status file and event log. Claude Code's `StopFailure` hook reports API errors, `rate_limit` among them, for a turn that ends on one. Check whether it also covers a subagent that fails;
    - a list of files likely to change in the spec template.
+   Built early, ahead of the rest of part 2: a record of what each agent is doing (`.factory/.activity/`, see `docs/status.md`). It shows a quiet or ended agent but cannot prove a build is running; that still needs the task lock.
 3. **Refresh.** The merge script was built early, with level 3.
 4. **Metrics fields.**
 

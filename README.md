@@ -8,7 +8,7 @@ A small software factory for [Claude Code](https://code.claude.com). It takes a 
 4. An approver checks each acceptance criterion, and a gate script reports **would merge** or **needs human**. With pull requests on, it opens one and waits for CI. **A person merges it**, unless you turn on [auto-merge](#auto-merge).
 5. Once the change is reviewed, you can test it through a [local link](docs/quickstart.md#test-a-change) to exactly the reviewed commit.
 
-Start with the [quickstart](docs/quickstart.md). A user interface can follow a task through [status files and an event log](docs/status.md).
+Start with the [quickstart](docs/quickstart.md). A user interface can follow a task through [status files, an event log and a record of what each agent is doing](docs/status.md).
 
 ## Auto-merge
 

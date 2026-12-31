@@ -112,6 +112,9 @@ def serve(root, feature, command, result):
         if result["reasons"]:
             print("A person must decide this change:")
             print("\n".join(f"- {reason}" for reason in result["reasons"]))
+        if result["test"]["try"]:
+            print("Check these yourself:")
+            print("\n".join(f"- {item}" for item in result["test"]["try"]))
         print("Stop with Ctrl+C.", flush=True)
         app.wait()
     finally:

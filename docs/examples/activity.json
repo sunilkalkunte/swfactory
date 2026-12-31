@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "task": "001-task-board",
+  "role": "builder",
+  "agent": "agent-abc123",
+  "session": "00893aaf-19fa-41d2-8238-13269b9b3ca0",
+  "started": "2026-12-31T10:00:00+00:00",
+  "updated": "2026-12-31T10:03:20+00:00",
+  "finished": null,
+  "ended": null,
+  "doing": "editing",
+  "running": true,
+  "file": "app/board.py"
+}
