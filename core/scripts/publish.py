@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 
-from common import FactoryError, git, load_config, main_root, read_json, rounds, run_dir, write_json
+from common import FactoryError, git, load_config, main_root, read_json, remote_head, rounds, run_dir, write_json
 from gate import evaluate, report
 from merge_change import merge, opted_in
 from status import record
@@ -68,11 +68,20 @@ def publish(root, feature):
         raise
 
 
+def push(worktree, branch, sha):
+    """A push can report failure after GitHub has taken it, so what GitHub holds decides."""
+    try:
+        git(worktree, "push", "-u", "origin", branch)
+    except FactoryError:
+        if remote_head(worktree, branch) != sha:
+            raise
+
+
 def open_pull_request(root, feature, state, result):
     run = run_dir(root, feature)
     worktree = run / "worktree"
     branch = f"factory/{feature}"
-    git(worktree, "push", "-u", "origin", branch)
+    push(worktree, branch, result["sha"])
     (run / "pr-body.md").write_text(body(run, result), encoding="utf-8")
     existing = gh(worktree, "pr", "view", branch, "--json", "url", check=False)
     if existing.returncode:

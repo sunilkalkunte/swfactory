@@ -14,7 +14,7 @@ $ARGUMENTS
 1. Check that you are at the root of a git repository with at least one commit and a `factory.config.json`. If not, say what is missing and stop; without a `factory.config.json`, say to run `/swfactory:init`. If the requirement is empty, ask for it.
 2. Run `git check-ignore -q .factory/`. If `.factory/` is not ignored, add it to `.git/info/exclude`.
    Then run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sync.py"`, which records pull requests merged by hand since last time, and pass on what it says. Go on whatever it says.
-3. Choose an id: the next three-digit number under `.factory/`, then a short slug, such as `001-task-board`.
+3. Choose a short slug, such as `task-board`, and run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/new_id.py" <slug>`. Use the id it prints, such as `001-task-board`; never work out the number yourself.
 4. Start the `swfactory:spec-writer` agent with the model that `factory.config.json` gives for `standard`. Pass it the requirement word for word, the id, the repository path and the spec path `.factory/<id>/spec.md`, all paths absolute.
 5. If it replies QUESTIONS, ask the person those questions, showing the recommended answers. Do not answer them yourself. Start the agent again with the same inputs plus the questions and answers. Repeat until it writes the spec.
 6. If it replies SPLIT, show the proposed features and stop.

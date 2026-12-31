@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 from common import (CONFIG, MAX_ROUNDS, FactoryError, approval_problem, changes, git, in_venv, load_config,
-                    low_risk, main_root, production_lines, read_json, rounds, run_dir, ui_changed, with_venv, write_json)
+                    low_risk, main_root, production_lines, read_json, remote_head, rounds, run_dir, ui_changed, with_venv, write_json)
 from status import record
 from sync import refresh
 
@@ -24,15 +24,9 @@ OUTPUT_LIMIT = 20000
 
 def behind_or_ahead(root, branch, base):
     """Why auto-merge would refuse a build from this commit, or None if the branch on GitHub is at it."""
-    try:
-        done = subprocess.run(["git", "-C", str(root), "ls-remote", "origin", f"refs/heads/{branch}"],
-                              capture_output=True, text=True, timeout=30,
-                              env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
-    except subprocess.TimeoutExpired:
-        return None
-    if done.returncode:
+    head = remote_head(root, branch)
+    if head is None:
         return None  # GitHub cannot be asked now; the merge checks again
-    head = done.stdout.split()[0] if done.stdout.split() else ""
     if head == base:
         return None
     if not head:
@@ -69,7 +63,7 @@ def start(root, feature, anyway=False):
     record(root, feature, "build_started", "checks")
     commands = config.get("commands", {})
     return {"worktree": str(worktree), "spec": str(run / "spec.md"), "base": base,
-            "commands": {name: in_venv(root, command) for name, command in commands.items()}}
+            "commands": {name: in_venv(root, command, worktree) for name, command in commands.items()}}
 
 
 def shell(name, command, cwd, env=None):
@@ -114,7 +108,7 @@ def run_checks(root, feature):
         raise FactoryError(f"{CONFIG} at the base commit lists no commands")
 
     record(root, feature, "checks_started", "checks", commit=sha, state="checking")
-    env = with_venv(root, os.environ)
+    env = with_venv(root, os.environ, worktree)
     results = [shell(name, command, worktree, env) for name, command in commands.items()]
     results.append(secret_scan(worktree, base))
     passed = all(result["exit_code"] == 0 for result in results)

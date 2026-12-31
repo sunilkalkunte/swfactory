@@ -2,9 +2,10 @@
 import json
 import shutil
 import subprocess
+import sys
 import unittest
 
-from helpers import SPEC, RepoTest
+from helpers import SCRIPTS, SPEC, RepoTest
 
 
 class Venv(RepoTest):
@@ -51,6 +52,65 @@ class Venv(RepoTest):
         found = json.loads(self.script("init.py", "detect").stdout)
         self.assertEqual(found["commands"]["test"], "python -m pytest -q")
         self.assertIn(str(self.repo / ".venv" / "bin"), found["run_prefix"])
+
+
+class EditableInstall(RepoTest):
+    """An editable install points at the main checkout; the worktree's code must still be the one that runs."""
+    config = {"commands": {"test": "which-code"},
+              "preview": "which-code && python3 -m http.server {port} --bind 127.0.0.1"}
+
+    def install(self, layout):
+        self.package = f"{layout}pkg"
+        self.write(f"{self.package}/__init__.py", 'WHERE = "main"\n')
+        self.git("add", "-A")
+        self.git("commit", "-qm", "package")
+        subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(self.repo / ".venv")], check=True)
+        site = next((self.repo / ".venv" / "lib").glob("python*/site-packages"))
+        (site / "editable.pth").write_text(str(self.repo / layout) + "\n")
+        # A console script, not python -m: that adds the current folder and would hide the flat layout.
+        script = self.repo / ".venv" / "bin" / "which-code"
+        script.write_text(f"#!{self.repo / '.venv/bin/python'}\nimport sys, {'pkg'}\n"
+                          "sys.exit(0 if pkg.WHERE == 'worktree' else 1)\n")
+        script.chmod(0o755)
+        self.write(".git/info/exclude", ".venv/\n")
+        self.env.pop("PYTHONPATH", None)
+
+    def run_layout(self, layout):
+        self.install(layout)
+        self.write(".factory/001-x/spec.md", SPEC)
+        self.approve()
+        done = self.script("checks.py", "start", "001-x")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        command = json.loads(done.stdout)["commands"]["test"]
+        self.build(f"{self.package}/__init__.py", 'WHERE = "worktree"\n')
+        self.assertEqual(self.check().returncode, 0)
+        subprocess.run(command, shell=True, cwd=self.tree, env=self.env, check=True)
+        guarded = self.script("guard.py", event={"cwd": str(self.repo), "tool_name": "Bash",
+                                                 "tool_input": {"command": command}})
+        self.assertEqual((guarded.returncode, guarded.stdout), (0, ""), guarded.stderr)
+        self.preview_serves()
+
+    def preview_serves(self):
+        """The preview command stops before serving if it imports the main checkout's code."""
+        self.pass_all(self.git("-C", str(self.tree), "rev-parse", "HEAD"))
+        app = subprocess.Popen([sys.executable, str(SCRIPTS / "preview.py"), "001-x"], cwd=self.repo,
+                               env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        try:
+            lines = []
+            for line in app.stdout:
+                lines.append(line)
+                if line.startswith("Test link:"):
+                    break
+            self.assertTrue(lines and lines[-1].startswith("Test link:"), "".join(lines))
+        finally:
+            app.terminate()
+            app.communicate(timeout=30)
+
+    def test_a_src_layout(self):
+        self.run_layout("src/")
+
+    def test_a_flat_layout(self):
+        self.run_layout("")
 
 
 if __name__ == "__main__":

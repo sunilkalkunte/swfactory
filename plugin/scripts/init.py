@@ -181,7 +181,7 @@ def detect(root):
         "guarded_branch": branch in GUARDED_BRANCHES,
         "commands": detect_commands(root),
         # Put this before a command to run it as a build will. Never write it into the config.
-        "run_prefix": in_venv(root, "") if venv(root) else "",
+        "run_prefix": in_venv(root, "", root) if venv(root) else "",
         "tools": {name: bool(shutil.which(name)) for name in ("gitleaks", "gh")},
         "github_remote": github,
         "pr_default": github and bool(shutil.which("gh")),
