@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "swfactory activity",
+  "description": "What one agent is doing: .factory/.activity/<id>/<role>.json",
+  "type": "object",
+  "required": [
+    "version",
+    "task",
+    "role",
+    "agent",
+    "session",
+    "started",
+    "updated",
+    "finished",
+    "ended",
+    "doing",
+    "running",
+    "file"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "enum": [
+        1
+      ]
+    },
+    "task": {
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "spec-writer",
+        "builder",
+        "security",
+        "code",
+        "ux",
+        "approver"
+      ]
+    },
+    "agent": {
+      "type": "string"
+    },
+    "session": {
+      "type": "string"
+    },
+    "started": {
+      "type": "string"
+    },
+    "updated": {
+      "type": "string"
+    },
+    "finished": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ended": {
+      "enum": [
+        null,
+        "finished",
+        "session ended"
+      ]
+    },
+    "doing": {
+      "enum": [
+        null,
+        "reading",
+        "editing",
+        "running a command",
+        "other"
+      ]
+    },
+    "running": {
+      "type": "boolean"
+    },
+    "file": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

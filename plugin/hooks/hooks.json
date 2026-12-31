@@ -3,6 +3,11 @@
   "hooks": {
     "PreToolUse": [
       {
+        "hooks": [
+          { "type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/note_activity.py"], "timeout": 10 }
+        ]
+      },
+      {
         "matcher": "Bash|Edit|Write|NotebookEdit",
         "hooks": [
           { "type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/guard.py"], "onFailure": "block", "timeout": 30 }
@@ -10,6 +15,11 @@
       }
     ],
     "PostToolUse": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/note_activity.py"], "timeout": 10 }
+        ]
+      },
       {
         "matcher": "Write|Edit",
         "hooks": [
@@ -23,7 +33,35 @@
         ]
       }
     ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/note_activity.py"], "timeout": 10 }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": "^swfactory:",
+        "hooks": [
+          { "type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/note_activity.py"], "timeout": 10 }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/note_activity.py"], "timeout": 5 }
+        ]
+      }
+    ],
     "SubagentStop": [
+      {
+        "matcher": "^swfactory:",
+        "hooks": [
+          { "type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/note_activity.py"], "timeout": 10 }
+        ]
+      },
       {
         "matcher": "^swfactory:(builder|security-reviewer|code-reviewer|ux-reviewer|approver)$",
         "hooks": [

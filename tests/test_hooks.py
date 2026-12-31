@@ -128,7 +128,7 @@ class MergeFromAScript(GuardTest):
             self.assertBlocked("Bash", command=command)
 
     def test_the_factory_scripts_still_run(self):
-        hooks = {"record_approval.py", "save_verdict.py", "note_spec.py", "merge_change.py"}
+        hooks = {"record_approval.py", "save_verdict.py", "note_spec.py", "note_activity.py", "merge_change.py"}
         for script in sorted(p for p in SCRIPTS.glob("*.py") if p.name not in hooks):
             with self.subTest(script=script.name):
                 self.assertAllowed("Bash", command=f'python3 "{script}" 001-x')

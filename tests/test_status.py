@@ -13,7 +13,7 @@ from status import TIERS  # noqa: E402
 STATUS = json.loads((ROOT / "core" / "status.schema.json").read_text())
 EVENT = json.loads((ROOT / "core" / "event.schema.json").read_text())
 EXAMPLES = ROOT / "docs" / "examples" / "status"
-TYPES = {"object": dict, "array": list, "string": str, "integer": int, "null": type(None)}
+TYPES = {"object": dict, "array": list, "string": str, "integer": int, "boolean": bool, "null": type(None)}
 
 
 def problems(value, schema, at="$"):

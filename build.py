@@ -48,6 +48,7 @@ def generate():
         "verdict.schema.json": read(CORE / "verdict.schema.json"),
         "status.schema.json": read(CORE / "status.schema.json"),
         "event.schema.json": read(CORE / "event.schema.json"),
+        "activity.schema.json": read(CORE / "activity.schema.json"),
     }
     for name, settings in config["agents"].items():
         files[f"agents/{name}.md"] = agent_file(name, settings, config["tiers"])

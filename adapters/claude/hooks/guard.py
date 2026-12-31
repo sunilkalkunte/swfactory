@@ -18,6 +18,7 @@ MAIN = ("main", "master")
 # Files only the factory's scripts and hooks may write.
 PROTECTED = (r"(factory\.config\.json|\.factory/[^\s'\"]*(approval\.json|run\.json|builder\.json|result\.(json|md)|round-\d+)"
              r"|\.factory/([a-z0-9-]+/)?(status\.json|events\.jsonl)"
+             r"|\.factory/\.activity"
              r"|\b(security|code|ux|approver|checks)\.json)")
 SPEC = r"\.factory/[^\s'\"]*spec\.md"
 SHELLS = {"sh", "bash", "zsh", "dash"}
@@ -27,8 +28,8 @@ INTERPRETER = re.compile(r"python[\d.]*|node|source|sh|bash|zsh|dash")
 INLINE_CODE = re.compile(r"\b(python[\d.]*|node)\b[^\n]*(\s-[ce]\b|<<)")
 UNMARKS = re.compile(r"(\bunset\b|\s-u)\s+CLAUDE(CODE|_CODE_SESSION_ID)\b|\bCLAUDE(CODE|_CODE_SESSION_ID)=")
 # Run by Claude Code itself. An agent running one could make up an approval or a verdict.
-HOOKS = {"record_approval.py", "save_verdict.py", "note_spec.py"}
-HOOK_IMPORTS = re.compile(r"\b(record_approval|save_verdict|note_spec)\b")
+HOOKS = {"record_approval.py", "save_verdict.py", "note_spec.py", "note_activity.py"}
+HOOK_IMPORTS = re.compile(r"\b(record_approval|save_verdict|note_spec|note_activity)\b")
 # Merges a pull request. Only publish.py calls it, after checking every condition.
 MERGE_SCRIPT = "merge_change.py"
 APPROVE = re.compile(r"(?<![\w.-])/(swfactory:)?approve(?![\w/.-])")
