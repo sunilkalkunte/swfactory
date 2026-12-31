@@ -201,7 +201,7 @@ Crewboard is a separate repo and an optional UI that works only through swfactor
 3. **Refresh.** The merge script was built early, with level 3.
 4. **Metrics fields.**
 
-**Before part 2:** try swfactory on Crewboard and build a few features. Part 2 does not start until the user has done that and listed what was missing. Those features count toward the 10 in step 5.
+**Before part 2:** try swfactory on Crewboard and build a few features. Part 2 does not start until the user has done that and listed what was missing. Those features count toward the 10 in step 5. It also waits for parts 3b.1 to 3b.9.
 
 ### Merging
 
@@ -279,6 +279,7 @@ These are stand-ins: swfactory sees no deployments or production incidents. With
 1. **Repo and skeleton:** core and Claude adapter layout, six agents, spec template. Run one small feature on the demo app with no merge.
 2. **Gate:** check scripts, hooks, `gate.py`, CI file, tests, GitHub ruleset.
 3. **Publish v0.1 for friends, level 2:** built-in reviewers, `init` command, quickstart, licence. `init` tells the user to require branches to be up to date in the ruleset on `main`, and warns if it cannot confirm the setting. Test a clean install on a second machine or fresh user account.
+   - **3b. Open-source readiness:** see [below](#open-source-readiness-step-3b). Parts 3b.1 to 3b.9 come before anyone is invited and before step 4 part 2; the rest before step 6.
 4. **Status and control:** versioned status files, event log and control interface, and the refresh command, as described above. Prove remote control first.
 5. **Add-ons and learning:** reviewer adapters, then use it for 10 features (Crewboard’s first ones), record the numbers and write the adoption guide.
 6. **v1.0:** judge level 3 from the recorded numbers, then have one other person or team try it using only the docs.
@@ -289,6 +290,47 @@ These are stand-ins: swfactory sees no deployments or production incidents. With
 
 - If the main session is in auto, accept-edits or bypass mode, [a subagent’s own permission mode is ignored](https://code.claude.com/docs/en/sub-agents). Reviewers are therefore restricted by their tool list. Do not run the factory in bypass mode.
 - A subagent’s worktree option branches from the default branch, so reviewers must not use it or they will miss the builder’s changes.
+
+## Open-source readiness (step 3b)
+
+Each part is one pull request.
+
+### Before anyone is invited
+
+| Part | What and where | Done when | Tests | Risk | Needs |
+| --- | --- | --- | --- | --- | --- |
+| 3b.1 Hygiene and docs | `.gitignore`, `SECURITY.md`, `README.md`, quickstart, plugin README | Secret files (`.env`, `.env.*`, `*.pem`, `*.key`) are ignored; "The boundary on GitHub" has its text; one install command; updating and removing are right; the docs say when a change is ready to test and what has run on real GitHub; "not an Anthropic product" and a warning about untrusted contributions | Ignore patterns match; both install commands agree | Low | |
+| 3b.2 Harden CI | `.github/workflows/ci.yml`, `core/templates/factory-ci.yml` | Actions pinned by commit SHA; the gitleaks download verified; `persist-credentials: false`; `concurrency`; the job is still named `checks` | Both files meet this and their pins match, as Dependabot does not update the template | Medium | |
+| 3b.3 CI installs what `init` detects | `init.py`, the CI template, quickstart | Each detected tool is installed in CI, or `init` names the one that is not | A fixture for each project layout; one real run on a throwaway GitHub repository | Medium | 3b.2 |
+| 3b.4 Limit what checks can see | `checks.py`, `common.py`, `preview.py`, `init.py`, docs | Checks get basic variables and the names listed in the base commit's config; on by default; a failure says the environment was limited. The builder's own shell is not limited, and the docs say so | An unlisted variable is absent and a listed one present | High | |
+| 3b.5 Less detail on public pull requests | `publish.py`, `gate.py`, `init.py`, docs | Where the repository is public, or that cannot be told, the body holds verdicts, counts, criteria met or not and fixed reasons, with no reviewer's prose; a setting restores it | Planted security text appears nowhere in the body | Medium | |
+| 3b.6 Mark auto-merge experimental | `README.md`, quickstart, `init` skill and warning, this plan | Every place that offers it says so | The `init` warning | Low | |
+| 3b.7 Versions and releases | `plugin.json`, `CHANGELOG.md`, `ci.yml`, docs | A tagged release exists; CI fails if `plugin/` differs from it under the same version. `init` does not pin teammates to a release | The version check; `claude plugin update` picks up a new version | Medium | 3b.1 |
+| 3b.8 Missing tools | `hooks.json`, `init` skill | Without `python3`, other projects still work and factory repositories stop with a clear message; Windows or a missing tool is reported. From the documentation, not yet tested: a missing `python3` makes the blocking guard stop commands and edits in every project | The hook run with no `python3` on the PATH | High | |
+| 3b.9 Clean install test (the maintainer) | A checklist | A fresh account goes from the quickstart to a merged feature, then removes the plugin | By hand | | 3b.1 to 3b.8 |
+
+### Before v1.0
+
+| Part | What and where | Done when and tested by | Risk | Needs |
+| --- | --- | --- | --- | --- |
+| 3b.10 Guard the default branch | `guard.py`, `init.py` | `main`, `master` and the detected default branch are all blocked; guard tests | High | |
+| 3b.11 Python 3.9 and macOS | `ci.yml`, `README.md` | 3.9 is stated as the minimum; separate jobs for it and for macOS pass | Medium | 3b.2 |
+| 3b.12 Choose models | `init.py`, `init` skill, `README.md` | `init` asks and explains the effect on usage; a test for each answer | Low | |
+| 3b.13 Code scanning, lint and types | CodeQL, Dependabot, lint and type config | All pass, with no reformatting; scanning is a job of its own | Medium | |
+| 3b.14 Community files and a sample run | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, issue and pull request templates, `CODEOWNERS`, `.gitattributes`, `.editorconfig`, `.pre-commit-config.yaml`, `.gitleaks.toml` | Each exists or is deferred on purpose | Low | |
+
+### Repository settings, changed by the maintainer
+
+- **Ruleset on `main`:** squash merges only, linear history, resolved review threads; keep the up-to-date requirement. Later, require the new checks, and signed commits once it is confirmed how that rule treats squash merges.
+- **Repository page:** description and topics.
+- **Commits:** use the GitHub noreply address and sign them.
+
+### Decided
+
+- Past commits are left as they are.
+- No DCO sign-off until there are outside contributors. If it is adopted, the builder's commits must sign off too.
+- Claude co-author trailers stay.
+- `GOVERNANCE.md` and `TRADEMARK.md` wait while there is one maintainer.
 
 ## Verification
 
