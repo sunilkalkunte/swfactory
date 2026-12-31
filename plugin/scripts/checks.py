@@ -14,12 +14,14 @@ import os
 import subprocess
 import sys
 
-from common import (CONFIG, MAX_ROUNDS, FactoryError, approval_problem, changes, git, in_venv, load_config,
-                    low_risk, main_root, production_lines, read_json, remote_head, rounds, run_dir, ui_changed, with_venv, write_json)
+from common import (CONFIG, MAX_ROUNDS, FactoryError, approval_problem, changes, git, in_venv, limited_environment,
+                    load_config, low_risk, main_root, production_lines, read_json, remote_head, rounds, run_dir, ui_changed, with_venv, write_json)
 from status import record
 from sync import refresh
 
 OUTPUT_LIMIT = 20000
+LIMITED = ('Checks see only basic environment variables and those named in "env" in factory.config.json at the base '
+           'commit. If a command needs another, commit its name there and build again.')
 
 
 def behind_or_ahead(root, branch, base):
@@ -52,6 +54,9 @@ def start(root, feature, anyway=False):
         raise FactoryError("check out a branch first; HEAD is detached")
     base = git(root, "rev-parse", "HEAD").strip()
     config = load_config(root, base)  # fails if the config is not committed
+    limited_environment(config)  # before anything is made: a variable that is not set stops the build here
+    if "env" not in config:
+        print(f"Note: {LIMITED}", file=sys.stderr)
     spec = (run / "spec.md").read_text(encoding="utf-8")
     if not anyway and config.get("auto_merge") is True and config.get("pr") is True and low_risk(spec):
         differs = behind_or_ahead(root, base_branch, base)
@@ -107,22 +112,23 @@ def run_checks(root, feature):
     if not commands:
         raise FactoryError(f"{CONFIG} at the base commit lists no commands")
 
+    env = with_venv(root, limited_environment(config), worktree)  # first, so an unset name costs no round
     record(root, feature, "checks_started", "checks", commit=sha, state="checking")
-    env = with_venv(root, os.environ, worktree)
     results = [shell(name, command, worktree, env) for name, command in commands.items()]
     results.append(secret_scan(worktree, base))
     passed = all(result["exit_code"] == 0 for result in results)
     folder = run / f"round-{number}"
     folder.mkdir(exist_ok=True)
     lines = production_lines(changes(worktree, base), config)
+    note = {} if passed else {"note": LIMITED}
     write_json(folder / "checks.json",
-               {"sha": sha, "base": base, "passed": passed, "changed_lines": lines, "results": results})
+               {"sha": sha, "base": base, "passed": passed, "changed_lines": lines, "results": results, **note})
     (folder / "diff.patch").write_text(git(worktree, "diff", base, "HEAD"), encoding="utf-8")
     record(root, feature, "checks_finished", "checks", "passed" if passed else "failed", sha)
     return {"round": number, "rounds_left": limit - number, "sha": sha, "passed": passed,
             "failed": [result["name"] for result in results if result["exit_code"]],
             "ui_changed": ui_changed(changes(worktree, base), config), "folder": str(folder),
-            "diff": str(folder / "diff.patch"), "checks": str(folder / "checks.json")}
+            "diff": str(folder / "diff.patch"), "checks": str(folder / "checks.json"), **note}
 
 
 def main(argv):

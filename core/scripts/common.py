@@ -82,6 +82,30 @@ def agent_session(environ=os.environ, ancestors=ancestor_names):
     return None
 
 
+# What a project command gets without being asked for. Tokens and keys in the person's shell are not in it. The
+# agent markers stay, so that nothing a command runs looks as if a person started it.
+BASIC_VARIABLES = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "TERM", "TMPDIR", "TZ", "LANG", "LC_ALL", "LC_CTYPE",
+                   "VIRTUAL_ENV", *AGENT_VARIABLES)
+
+
+def listed_variables(config):
+    """The names in "env". No message repeats an entry: someone may have written a value there."""
+    names = config.get("env", [])
+    if not (isinstance(names, list) and all(isinstance(n, str) and re.fullmatch(r"[A-Za-z_]\w*", n) for n in names)):
+        raise FactoryError('"env" must be a list of variable names, such as ["DATABASE_URL"], without values')
+    return names
+
+
+def limited_environment(config, environ=None):
+    """The basic variables and the ones the config names. A named one that is not set is an error."""
+    environ = os.environ if environ is None else environ
+    names = listed_variables(config)
+    missing = [name for name in names if name not in environ]
+    if missing:
+        raise FactoryError(f'"env" in {CONFIG} names variables that are not set: {", ".join(missing)}')
+    return {name: environ[name] for name in (*BASIC_VARIABLES, *names) if name in environ}
+
+
 def venv(root):
     """The repository's own virtual environment, or None."""
     for name in (".venv", "venv"):

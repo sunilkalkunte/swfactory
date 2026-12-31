@@ -62,6 +62,8 @@ Version 0.1, built-in reviewers only. Commands and checks are detected for Pytho
 
 On real GitHub, with a Python repository, the generated CI file, pull requests from builds, the `needs-human` label, one auto-merge and the record of merges made by hand have been run. CI for Node has not.
 
+The checks see only basic environment variables and the ones named in `"env"` in `factory.config.json`; the builder's own shell is not limited. See [environment variables](docs/quickstart.md#environment-variables).
+
 For Python, a `.venv` or `venv` at the root of your main checkout is used for the builder, the checks and the preview without being activated. The folder a command runs in, and its `src` folder, are put first on `PYTHONPATH`, so a package installed there in editable mode is imported from the worktree. A package kept in any other folder is still imported from the main checkout, and so is one installed in an environment other than these two.
 
 For Node, only npm has been tried, not pnpm or yarn. Checks run in a worktree inside your repository and use the `node_modules` of your main checkout, so install dependencies there first.

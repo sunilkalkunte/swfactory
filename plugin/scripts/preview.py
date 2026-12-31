@@ -18,16 +18,10 @@ import subprocess
 import sys
 import time
 
-from common import AGENT_VARIABLES, FactoryError, git, load_config, main_root, read_json, run_dir, with_venv
+from common import BASIC_VARIABLES, FactoryError, git, load_config, main_root, read_json, run_dir, with_venv
 from gate import evaluate
 
 WAIT_SECONDS = 30
-# Tokens and keys in the person's shell are not handed to the app. The agent markers stay, so that
-# nothing the app runs looks as if a person started it.
-KEPT = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "TERM", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE",
-        "VIRTUAL_ENV", *AGENT_VARIABLES)
-
-
 def free_port():
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
@@ -94,7 +88,7 @@ def serve(root, feature, command, result):
     app = None
     try:
         port = free_port()
-        env = with_venv(root, {name: os.environ[name] for name in KEPT if name in os.environ}, folder)
+        env = with_venv(root, {name: os.environ[name] for name in BASIC_VARIABLES if name in os.environ}, folder)
         env.update(PORT=str(port), PYTHONDONTWRITEBYTECODE="1")
         app = subprocess.Popen(command.replace("{port}", str(port)), shell=True, cwd=folder, env=env,
                                start_new_session=True)

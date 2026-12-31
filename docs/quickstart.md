@@ -27,7 +27,7 @@ It proposes your test, lint and type check commands, asks you to confirm them, a
 
 | File | What it is |
 | --- | --- |
-| `factory.config.json` | commands, models, line limit, whether to open pull requests, how to preview |
+| `factory.config.json` | commands, models, line limit, whether to open pull requests, how to preview, environment variables |
 | `.github/workflows/factory-ci.yml` | runs the same commands and a secret scan on GitHub |
 | `.claude/settings.json` | points teammates to the plugin |
 | `.gitignore` | ignores `.factory/`, where run files live |
@@ -67,6 +67,21 @@ For a web app, give `init` a preview command with `{port}` in it, or add it to `
     "preview": "python -m app --port {port}"
 
 The session then shows a link. It starts the app from a temporary copy of the reviewed commit, on 127.0.0.1 only, until you stop it. An app that prints its sign-in link only to a terminal has to be started by you, with the command shown. Packages the change adds are not installed for you. The link runs the change with your permissions: see [SECURITY.md](../SECURITY.md).
+
+## Environment variables
+
+The checks get only basic variables (such as `PATH`, `HOME`, `TMPDIR`, the locale and the virtual environment's) plus the ones named in `factory.config.json`, so that keys in your shell are not handed to new code. Name what your commands need, without values:
+
+    "env": ["DATABASE_URL"]
+
+Each named variable must be set when you build. CI does not get it by itself: set it in the CI file too. The test link gets only the basic ones.
+
+If a check fails for want of a variable, the build cannot pick up a changed config, because it reads the one at the commit it started from. To recover:
+
+1. Commit the name in `factory.config.json` to your branch.
+2. `git worktree remove .factory/<id>/worktree` and `git branch -D factory/<id>`.
+3. In `.factory/<id>/`, delete everything except `spec.md` and `approval.json`.
+4. Build again.
 
 ## Auto-merge
 

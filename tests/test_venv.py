@@ -45,13 +45,16 @@ class Venv(RepoTest):
         self.assertEqual(self.started(), "onlyinvenv")
         self.assertEqual(self.check().returncode, 1)
 
-    def test_init_proposes_python_and_says_how_to_run_it(self):
+    def test_init_proposes_python_and_runs_it_as_a_build_will(self):
         self.make()
         (self.repo / "factory.config.json").unlink()
         self.write("requirements.txt", "pytest\n")
         found = json.loads(self.script("init.py", "detect").stdout)
         self.assertEqual(found["commands"]["test"], "python -m pytest -q")
-        self.assertIn(str(self.repo / ".venv" / "bin"), found["run_prefix"])
+        answers = json.dumps({"commands": {"test": "onlyinvenv"}})
+        tried = subprocess.run([sys.executable, str(SCRIPTS / "init.py"), "try"], cwd=self.repo, env=self.env,
+                               input=answers, capture_output=True, text=True)
+        self.assertEqual(json.loads(tried.stdout)["test"]["exit_code"], 0, tried.stdout + tried.stderr)
 
 
 class EditableInstall(RepoTest):
@@ -72,7 +75,7 @@ class EditableInstall(RepoTest):
         script.write_text(f"#!{self.repo / '.venv/bin/python'}\nimport sys, {'pkg'}\n"
                           "sys.exit(0 if pkg.WHERE == 'worktree' else 1)\n")
         script.chmod(0o755)
-        self.write(".git/info/exclude", ".venv/\n")
+        self.write(".git/info/exclude", ".venv/\n__pycache__/\n")
         self.env.pop("PYTHONPATH", None)
 
     def run_layout(self, layout):

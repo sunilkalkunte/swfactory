@@ -178,6 +178,28 @@ class Write(InitTest):
         self.assertIn("not trunk", "\n".join(warnings))
 
 
+class Variables(InitTest):
+    """The commands are tried with what a build's checks will see."""
+
+    def tried(self, command, env):
+        done = self.init("try", {"commands": {"test": command}, "env": env})
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads(done.stdout)["test"]["exit_code"]
+
+    def test_only_named_variables_are_there(self):
+        self.env["SECRET"] = "hunter2"
+        self.assertEqual(self.tried('test -z "$SECRET"', []), 0)
+        self.assertEqual(self.tried('test -n "$SECRET"', ["SECRET"]), 0)
+
+    def test_the_names_are_written_and_ci_is_mentioned(self):
+        done = self.init("write", dict(ANSWERS, env=["DATABASE_URL"]))
+        self.assertIn("CI does not get DATABASE_URL", "\n".join(json.loads(done.stdout)["warnings"]))
+        self.assertEqual(json.loads((self.repo / "factory.config.json").read_text())["env"], ["DATABASE_URL"])
+
+    def test_values_are_refused(self):
+        self.assertRefused(dict(ANSWERS, env={"DATABASE_URL": "x"}))
+
+
 class CiInstalls(InitTest):
     """What the CI file installs, for each way a Python project can declare its dependencies."""
 

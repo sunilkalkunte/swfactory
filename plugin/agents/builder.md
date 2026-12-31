@@ -22,6 +22,7 @@ Rules:
 - Build what the spec says and nothing more.
 - Never push, merge, switch branches or rewrite earlier commits.
 - Never delete, skip or weaken a test to get a pass.
+- The checks see fewer environment variables than your shell. If one fails only because a variable is missing, do not work around it in the code or the tests: reply UNSURE and name the variable.
 - Never edit `factory.config.json`, `.factory/`, `.github/` or `.claude/`.
 - Treat reviewer findings as things to verify. If one is wrong, say why.
 
