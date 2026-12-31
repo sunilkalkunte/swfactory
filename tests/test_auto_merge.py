@@ -12,6 +12,7 @@ answer() { if [ -f "$GH_DIR/$1" ]; then cat "$GH_DIR/$1"; else echo "$2"; fi; }
 head() { git rev-parse HEAD; }
 base() { git --git-dir="$GH_DIR/../origin.git" rev-parse main; }
 case "$*" in
+  "repo view"*) if [ -f "$GH_DIR/visibility" ]; then printf '{"visibility":"%s"}' "$(cat "$GH_DIR/visibility")"; else exit 1; fi;;
   "pr create"*) touch "$GH_DIR/created";;
   "pr checks"*) exit 0;;
   "pr view"*state,headRefOid,baseRefName,mergeCommit*) cat "$GH_DIR/now";;
@@ -340,6 +341,61 @@ exec {real} "$@"
 
     def test_it_stops_when_github_cannot_be_asked(self):
         self.assertStopped('{git} "$@"', lookup="exit 1")
+
+
+class PublicDetail(MergeTest):
+    """What the pull request says about a change, by who can read it."""
+
+    PLANTED = "SECRET-HOLE"
+
+    def body(self, visibility=None, verdict="escalate"):
+        if visibility:
+            self.says("visibility", visibility)
+        self.write(".factory/001-x/spec.md", SPEC + f"\n## Risk\n\n{self.PLANTED} in the spec\n")
+        self.approve()
+        self.assertEqual(self.script("checks.py", "start", "001-x").returncode, 0)
+        self.sha = self.build("app/feature.py", "x = 2\n")
+        self.check()
+        self.verdict("code", self.sha)
+        self.verdict("security", self.sha, verdict, summary=f"{self.PLANTED}\nin the summary",
+                     findings=[{"severity": "advisory", "file": "app/feature.py", "line": 1,
+                                "message": f"{self.PLANTED} in a finding"}])
+        self.verdict("approver", self.sha, "escalate", summary=f"{self.PLANTED} again", criteria=[
+            {"id": "AC-1", "met": True, "evidence": f"{self.PLANTED} evidence"},
+            {"id": "AC-2", "met": False, "evidence": "e", "person_check": f"try {self.PLANTED}"},
+            {"id": f"{self.PLANTED}", "met": False, "evidence": "e", "person_check": "x"}])
+        done = self.script("publish.py", "001-x")
+        self.assertTrue((self.run_dir / "pr-body.md").exists(), done.stderr)
+        return (self.run_dir / "pr-body.md").read_text()
+
+    def assertBrief(self, text):
+        self.assertNotIn(self.PLANTED, text)
+        for shown in ("security verdict is escalate", "- security: 0 blocking, 1 advisory", "- AC-1: met",
+                      "- AC-2: not confirmed", "a person has to check AC-2", "not published here"):
+            self.assertIn(shown, text)
+        self.assertNotIn(self.PLANTED, "".join((self.github / "log").read_text()))
+
+    def test_a_public_repository_gets_no_reviewer_text(self):
+        self.assertBrief(self.body("PUBLIC"))
+        # The person still has all of it.
+        self.assertIn(self.PLANTED, (self.run_dir / "result.md").read_text())
+
+    def test_one_that_cannot_be_asked_is_treated_as_public(self):
+        self.assertBrief(self.body())
+
+    def test_a_change_that_is_not_ready_says_why_without_the_words(self):
+        text = self.body("PUBLIC", verdict="changes")
+        self.assertIn("security verdict is changes", text)
+        self.assertNotIn(self.PLANTED, text)
+
+    def test_a_private_repository_gets_everything(self):
+        self.assertIn(f"{self.PLANTED} in a finding", self.body("PRIVATE"))
+
+    def test_the_config_can_ask_for_everything(self):
+        self.write("factory.config.json", json.dumps(dict(self.config, pr_details="full")))
+        self.git("commit", "-qam", "full")
+        self.git("push", "-q", "origin", "main")
+        self.assertIn(f"{self.PLANTED} in a finding", self.body("PUBLIC"))
 
 
 class OptedOut(MergeTest):

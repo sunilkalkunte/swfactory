@@ -7,11 +7,12 @@ opted into auto-merge and nothing needs a person.
 Runs only if the config at the base commit says "pr": true. Exit codes: 0 merged or ready to merge, 1 needs a person.
 """
 import json
+import re
 import subprocess
 import sys
 import time
 
-from common import FactoryError, git, load_config, main_root, read_json, remote_head, rounds, run_dir, write_json
+from common import FactoryError, fixed_reason, git, load_config, main_root, read_json, remote_head, rounds, run_dir, write_json
 from gate import evaluate, report
 from merge_change import merge, opted_in
 from status import record
@@ -26,7 +27,43 @@ def gh(cwd, *args, check=True):
     return done
 
 
-def body(run, result):
+def full_detail(worktree, config):
+    """Whether the pull request may carry the spec and the reviewers' words. Unless the config asks for it, only
+    where the repository is known not to be public."""
+    if config.get("pr_details") == "full":
+        return True
+    done = gh(worktree, "repo", "view", "--json", "visibility", check=False)
+    try:
+        return not done.returncode and json.loads(done.stdout)["visibility"] in ("PRIVATE", "INTERNAL")
+    except (ValueError, KeyError, TypeError):
+        return False
+
+
+def brief(run, result):
+    """Verdicts, counts, criteria and fixed reasons. Nothing that an agent wrote."""
+    test = dict(result["test"], why_not=[fixed_reason(reason) for reason in result["test"]["why_not"]],
+                **{"try": [f"{item.split(':')[0]}: see the report on the author's machine"
+                           for item in result["test"]["try"]]})
+    shown = dict(result, reasons=[fixed_reason(reason) for reason in result["reasons"]], test=test)
+    folder = rounds(run)[-1][1]
+    parts = [report(shown, public=True), "## Findings", ""]
+    criteria = []
+    for name in result["verdicts"]:
+        verdict = read_json(folder / f"{name}.json")
+        severities = [finding["severity"] for finding in verdict["findings"]]
+        parts.append(f"- {name}: {severities.count('blocking')} blocking, {severities.count('advisory')} advisory")
+        if name == "approver":
+            criteria = verdict.get("criteria") or []
+    lines = [f"- {c['id']}: {'met' if c.get('met') is True else 'not confirmed'}" for c in criteria
+             if re.fullmatch(r"AC-\d+", str(c.get("id")))]
+    parts += ["", "## Acceptance criteria", ""] + (lines or ["- none recorded"])
+    parts += ["", "The spec and the reviewers' text are not published here. They are on the author's machine."]
+    return "\n".join(parts)[:60000]
+
+
+def body(run, result, full):
+    if not full:
+        return brief(run, result)
     spec = (run / "spec.md").read_text(encoding="utf-8")
     folder = rounds(run)[-1][1]
     parts = [report(result, public=True), "## Spec", "", spec, "## Verdict details"]
@@ -82,7 +119,8 @@ def open_pull_request(root, feature, state, result):
     worktree = run / "worktree"
     branch = f"factory/{feature}"
     push(worktree, branch, result["sha"])
-    (run / "pr-body.md").write_text(body(run, result), encoding="utf-8")
+    full = full_detail(worktree, load_config(root, state["base"]))
+    (run / "pr-body.md").write_text(body(run, result, full), encoding="utf-8")
     existing = gh(worktree, "pr", "view", branch, "--json", "url", check=False)
     if existing.returncode:
         title = f"{feature}: built by swfactory"
@@ -101,7 +139,7 @@ def open_pull_request(root, feature, state, result):
         result["reasons"].append("the pull request is not at the commit that was checked")
     if result["reasons"]:
         result["result"] = "needs human"
-    (run / "pr-body.md").write_text(body(run, result), encoding="utf-8")
+    (run / "pr-body.md").write_text(body(run, result, full), encoding="utf-8")
     gh(worktree, "pr", "edit", branch, "--body-file", str(run / "pr-body.md"))
     if result["result"] == "needs human":
         gh(worktree, "label", "create", LABEL, "--color", "B60205", check=False)

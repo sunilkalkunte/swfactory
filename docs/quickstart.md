@@ -68,6 +68,12 @@ For a web app, give `init` a preview command with `{port}` in it, or add it to `
 
 The session then shows a link. It starts the app from a temporary copy of the reviewed commit, on 127.0.0.1 only, until you stop it. An app that prints its sign-in link only to a terminal has to be started by you, with the command shown. Packages the change adds are not installed for you. The link runs the change with your permissions: see [SECURITY.md](../SECURITY.md).
 
+## What a pull request says
+
+On a public repository, or one whose visibility cannot be checked, the body holds verdicts, finding counts, criteria and reasons, not the spec or anything a reviewer wrote. Read those in `.factory/<id>/`. To publish them anyway, add to `factory.config.json` and commit:
+
+    "pr_details": "full"
+
 ## Environment variables
 
 The checks get only basic variables (such as `PATH`, `HOME`, `TMPDIR`, the locale and the virtual environment's) plus the ones named in `factory.config.json`, so that keys in your shell are not handed to new code. Name what your commands need, without values:
