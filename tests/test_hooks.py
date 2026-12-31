@@ -132,6 +132,8 @@ class MergeFromAScript(GuardTest):
         for script in sorted(p for p in SCRIPTS.glob("*.py") if p.name not in hooks):
             with self.subTest(script=script.name):
                 self.assertAllowed("Bash", command=f'python3 "{script}" 001-x')
+        sync = SCRIPTS / "sync.py"
+        self.assertAllowed("Bash", command=f'python3 "{sync}"')  # as the new skill runs it
 
 
 class AgentSession(unittest.TestCase):

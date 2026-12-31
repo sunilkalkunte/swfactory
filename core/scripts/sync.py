@@ -12,31 +12,45 @@ import os
 import subprocess
 import sys
 
-from common import FactoryError, git, main_root, read_json, write_json
+from common import FactoryError, main_root, read_json, write_json
 from merge_change import tree
 from status import record
 
 
-def pull_request(root, url):
-    done = subprocess.run(["gh", "pr", "view", url, "--json", "state,headRefOid,mergeCommit"], cwd=root,
-                          capture_output=True, text=True, timeout=30,
+FIELDS = "state,headRefOid,baseRefName,mergeCommit"
+
+
+def gh(root, *args):
+    done = subprocess.run(["gh", "pr", *args], cwd=root, capture_output=True, text=True, timeout=30,
                           env=dict(os.environ, GH_PROMPT_DISABLED="1"))
     if done.returncode:
-        raise FactoryError("gh pr view failed")
+        raise FactoryError(f"gh pr {args[0]} failed")
     return json.loads(done.stdout)
 
 
-def refresh_task(root, run, state):
+def fetch(root, branch):
+    done = subprocess.run(["git", "-C", str(root), "fetch", "-q", "origin", branch], capture_output=True,
+                          timeout=30, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+    if done.returncode:
+        raise FactoryError("git fetch failed")
+
+
+def refresh_task(root, run, state, sha):
     """What to tell the person about this task, or None if there is nothing to say."""
     feature = run.name
-    pr = pull_request(root, state["pr"])
-    if pr["state"] != "MERGED":
+    if state.get("pr"):
+        found = [gh(root, "view", state["pr"], "--json", FIELDS)]
+    else:  # a run record from before it kept the link, or a pull request a person opened
+        found = gh(root, "list", "--state", "merged", "--head", f"factory/{feature}", "--json", FIELDS)
+    merged = [pr for pr in found
+              if pr["state"] == "MERGED" and pr["baseRefName"] == state["base_branch"]]
+    if not merged:
         return None
-    sha = (read_json(run / "result.json") or {}).get("sha")
-    if not sha or pr["headRefOid"] != sha:
+    reviewed = [pr for pr in merged if pr["headRefOid"] == sha]
+    if not sha or not reviewed:
         return f"{feature}: merged on GitHub with a commit the gate did not see, so it was not recorded"
-    commit = pr["mergeCommit"]["oid"]
-    git(root, "fetch", "-q", "origin", state["base_branch"])
+    commit = reviewed[0]["mergeCommit"]["oid"]
+    fetch(root, state["base_branch"])
     identical = tree(root, commit) == tree(root, sha)
     write_json(run / "run.json", dict(state, merged={"sha": sha, "commit": commit, "identical": identical}))
     record(root, feature, "merge", "person", "merged", sha)
@@ -44,18 +58,26 @@ def refresh_task(root, run, state):
 
 
 def refresh(root):
-    """A line for each thing worth saying. It never raises, so it cannot stop a build."""
+    """A line for each thing worth saying. It never raises, so it cannot stop a build.
+
+    A task with no recorded pull request may belong to a repository that is not on GitHub at all, so failing
+    to ask about it says nothing.
+    """
     lines = []
     for run in sorted((root / ".factory").glob("*")):
         state = read_json(run / "run.json")
-        if not isinstance(state, dict) or not state.get("pr") or state.get("merged"):
+        if not isinstance(state, dict) or state.get("merged"):
             continue
+        sha = (read_json(run / "result.json") or {}).get("sha")
+        linked = bool(state.get("pr"))
+        if not linked and not sha:
+            continue  # the gate has not decided, so there is nothing to have merged
         try:
-            line = refresh_task(root, run, state)
+            line = refresh_task(root, run, state, sha)
         except (OSError, subprocess.TimeoutExpired):
-            return lines + ["GitHub could not be asked about hand merges"]
+            return lines + (["GitHub could not be asked about hand merges"] if linked else [])
         except (FactoryError, ValueError, KeyError, TypeError):
-            line = f"{run.name}: could not check whether it was merged"
+            line = f"{run.name}: could not check whether it was merged" if linked else None
         if line:
             lines.append(line)
     return lines

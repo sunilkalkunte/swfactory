@@ -33,7 +33,7 @@ An [example event log](examples/events.jsonl) is also given.
 - **While the builder is fixing findings, the state stays `reviewing` or `checks_failed`** until the next checks start.
 - **If opening the pull request fails**, the state is `needs_human` with a `pull_request` event whose result is `failed`. `reasons` can then be empty: the error text is shown in the session only, as it can hold a token.
 - **There is no state before the spec is written**, and none for stopped tasks yet.
-- **A merge by a person is recorded later.** The task stays `would_merge` or `needs_human` until `/swfactory:new`, a build start or `scripts/sync.py` asks GitHub. The `merge` event has the actor `person`, and its time is when it was recorded, not when it was merged. It is recorded only if the pull request's head is the commit the gate decided on. A merge made without a pull request is not recorded.
+- **A merge by a person is recorded later.** The task stays `would_merge` or `needs_human` until `/swfactory:new`, a build start or `scripts/sync.py` asks GitHub. The `merge` event has the actor `person`, and its time is when it was recorded, not when it was merged. It is recorded only if the pull request's head is the commit the gate decided on. A merge made without a pull request is not recorded, nor is one whose pull request changed after the review, for example with GitHub's "Update branch".
 - **A `merge` event with the result `not merged`** leaves the state `would_merge`; the reasons are shown in the session only.
 - **The builder has no event of its own.** `checks_started` names the commit it made.
 - **`model` is the model the config asks for.** Claude Code does not tell a hook which model ran.

@@ -13,7 +13,8 @@ base() { git --git-dir="$GH_DIR/../origin.git" rev-parse main; }
 case "$*" in
   "pr create"*) touch "$GH_DIR/created";;
   "pr checks"*) exit 0;;
-  "pr view"*state,headRefOid,mergeCommit*) cat "$GH_DIR/now";;
+  "pr view"*state,headRefOid,baseRefName,mergeCommit*) cat "$GH_DIR/now";;
+  "pr list"*) if [ -f "$GH_DIR/list" ]; then cat "$GH_DIR/list"; else exit 1; fi;;
   "pr view"*mergeCommit*) printf '{"mergeCommit":{"oid":"%s"}}' "$(base)";;
   "pr view"*baseRefName*) answer pr "{\"state\":\"OPEN\",\"headRefOid\":\"$(head)\",\"baseRefName\":\"main\"}";;
   "pr view"*headRefOid*) printf '{"url":"u","headRefOid":"%s"}' "$(head)";;
@@ -210,7 +211,7 @@ class Refuses(MergeTest):
 
 
 class HandMerges(MergeTest):
-    def merged_by_hand(self, head=None, state="MERGED", tree="HEAD"):
+    def merged_by_hand(self, head=None, state="MERGED", tree="HEAD", into="main"):
         """Build a high risk change, so it waits for a person, then squash it onto main as GitHub would."""
         self.publish(risk="high")
         worktree = self.run_dir / "worktree"
@@ -218,7 +219,7 @@ class HandMerges(MergeTest):
         files = self.git("-C", str(worktree), "rev-parse", f"{tree}^{{tree}}").strip()
         self.commit = self.git("commit-tree", files, "-p", base, "-m", "squash").strip()
         self.git("push", "-q", "origin", f"{self.commit}:refs/heads/main")
-        self.says("now", json.dumps({"state": state, "headRefOid": head or self.sha,
+        self.says("now", json.dumps({"state": state, "headRefOid": head or self.sha, "baseRefName": into,
                                      "mergeCommit": {"oid": self.commit}}))
 
     def merges(self):
@@ -253,6 +254,29 @@ class HandMerges(MergeTest):
 
     def test_an_open_pull_request_is_left_alone(self):
         self.merged_by_hand(state="OPEN")
+        self.assertIn("Nothing new", self.script("sync.py").stdout)
+        self.assertIsNone(self.merged())
+
+    def forget_the_link(self):
+        state = json.loads((self.run_dir / "run.json").read_text())
+        del state["pr"]
+        (self.run_dir / "run.json").write_text(json.dumps(state))
+
+    def test_a_run_with_no_link_is_found_by_its_branch(self):
+        self.merged_by_hand()
+        self.forget_the_link()
+        self.says("list", "[" + (self.github / "now").read_text() + "]")
+        self.assertIn("001-x: recorded as merged", self.script("sync.py").stdout)
+        self.assertEqual(self.state(), "merged")
+
+    def test_a_run_with_no_link_and_no_answer_says_nothing(self):
+        self.merged_by_hand()
+        self.forget_the_link()
+        self.assertEqual(self.script("sync.py").stdout.strip(), "Nothing new was merged.")
+        self.assertIsNone(self.merged())
+
+    def test_a_merge_into_another_branch_is_not_recorded(self):
+        self.merged_by_hand(into="develop")
         self.assertIn("Nothing new", self.script("sync.py").stdout)
         self.assertIsNone(self.merged())
 
