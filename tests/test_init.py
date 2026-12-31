@@ -178,6 +178,79 @@ class Write(InitTest):
         self.assertIn("not trunk", "\n".join(warnings))
 
 
+class CiInstalls(InitTest):
+    """What the CI file installs, for each way a Python project can declare its dependencies."""
+
+    def written(self, commands, **files):
+        for name, content in files.items():
+            self.write(name.replace("__", "."), content)
+        done = self.init("write", dict(ANSWERS, commands=commands))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        text = (self.repo / ".github" / "workflows" / "factory-ci.yml").read_text()
+        block = re.search(r"name: Install Python dependencies\n +run: \|\n(.*?)\n      - ", text, re.DOTALL)
+        self.assertNotIn("swfactory:python", text)
+        return textwrap.dedent(block.group(1)), json.loads(done.stdout)["warnings"]
+
+    def ran(self, block, installed=()):
+        """The commands the block runs, under a python that only writes down how it was called."""
+        log = self.temp / "calls"
+        for name in ("python", "poetry", "pipenv"):
+            fake = self.temp / "fake" / name
+            fake.parent.mkdir(exist_ok=True)
+            fake.write_text(f'#!/bin/sh\necho "{name} $*" >> "{log}"\n'
+                            f'case "$*" in "-m pip show -q "*) case " {" ".join(installed)} " in '
+                            f'*" $5 "*) exit 0;; esac; exit 1;; esac\n')
+            fake.chmod(0o755)
+        done = subprocess.run(["bash", "-eo", "pipefail", "-c", block], cwd=self.repo, capture_output=True, text=True,
+                              env=dict(self.env, PATH=f"{self.temp / 'fake'}{os.pathsep}{self.env['PATH']}"))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        calls = log.read_text().splitlines() if log.exists() else []
+        log.unlink(missing_ok=True)
+        return [call.replace("python -m pip ", "pip ") for call in calls if " show " not in call]
+
+    def test_requirements_files(self):
+        self.write("requirements-dev.txt", "ruff\n")
+        block, _ = self.written({"lint": "ruff check ."}, requirements__txt="flask\n")
+        self.assertEqual(self.ran(block, installed=["ruff"]),
+                         ["pip install -r requirements-dev.txt", "pip install -r requirements.txt"])
+
+    def test_no_requirements_file_does_not_fail_the_step(self):
+        block, _ = self.written({"test": "true"})
+        self.assertEqual(self.ran(block), [])
+
+    def test_a_project_with_extras_and_groups(self):
+        block, warnings = self.written({"test": "python -m pytest -q", "types": "A=1 mypy ."}, pyproject__toml=(
+            '[project]\nname = "x"\n[project.optional-dependencies]\ndev = [\n  "pytest",\n]\ndocs = ["x"]\n'
+            '[dependency-groups]\nlint = ["ruff"]\n[tool.ruff]\nselect = ["E"]\n'))
+        self.assertEqual(self.ran(block, installed=["pytest"]), [
+            'pip install -e .[dev,docs]', "pip install pip>=25.1", "pip install --group lint", "pip install mypy"])
+        self.assertNotIn("installs nothing", "\n".join(warnings))
+
+    def test_tool_settings_alone_do_not_make_a_package(self):
+        block, _ = self.written({"lint": "ruff check ."}, pyproject__toml="[tool.ruff]\n")
+        self.assertEqual(self.ran(block), ["pip install ruff"])
+
+    def test_poetry(self):
+        block, _ = self.written({"test": "pytest"}, pyproject__toml="[tool.poetry]\nname = 'x'\n")
+        self.assertEqual(self.ran(block, installed=["pytest"]), [
+            "pip install poetry", "poetry config virtualenvs.create false", "poetry install"])
+
+    def test_pipfile(self):
+        block, _ = self.written({"test": "pytest"}, Pipfile="[dev-packages]\n")
+        self.assertEqual(self.ran(block, installed=["pytest"]),
+                         ["pip install pipenv", "pipenv lock", "pipenv sync --system --dev"])
+
+    def test_a_name_that_is_not_one_stays_out_of_the_shell(self):
+        block, _ = self.written({"test": "true"}, pyproject__toml=(
+            '[project]\nname = "x"\n[project.optional-dependencies]\n"a; curl x" = ["y"]\n'))
+        self.assertNotIn("curl", block)
+
+    def test_a_program_it_cannot_install_is_named(self):
+        _, warnings = self.written({"test": "tox", "build": "make check"})
+        for name in ("tox", "make"):
+            self.assertIn(f"installs nothing called {name};", "\n".join(warnings))
+
+
 class CiTemplate(InitTest):
     """The Python block of the CI file, run as CI would run it."""
 

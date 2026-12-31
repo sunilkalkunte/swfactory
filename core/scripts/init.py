@@ -24,6 +24,9 @@ PLUGIN = "swfactory@swfactory"
 GUARDED_BRANCHES = ("main", "master")
 MIN_MERGED_PRS = 10
 PYTHON_FILES = ("pyproject.toml", "setup.cfg", "setup.py", "tox.ini", "Pipfile")
+PYTHONS = ("python", "python3")
+PYTHON_TOOLS = ("pytest", "ruff", "flake8", "mypy")
+ON_THE_RUNNER = (*PYTHONS, "unittest", "pip", "node", "npm", "npx", "pnpm", "yarn", "true", "false", "")
 
 
 def run(cwd, *command):
@@ -88,6 +91,50 @@ def python_commands(root):
         target = next((name for name in ("app", "src") if (root / name).is_dir()), ".")
         commands["typecheck"] = f"mypy {target}"
     return commands
+
+
+def program(command):
+    """The program or module a command runs, past any variables set in front of it."""
+    words = command.split()
+    while words and re.match(r"\w+=", words[0]):
+        words = words[1:]
+    if len(words) > 2 and words[0] in PYTHONS and words[1] == "-m":
+        return words[2]
+    return words[0] if words else ""
+
+
+def listed(text, section):
+    """The names of the lists in one table of a pyproject.toml. Read by line: Python 3.9 has no TOML reader."""
+    found = re.search(rf"^\[{re.escape(section)}\]\s*$(.*?)(?=^\[|\Z)", text, re.MULTILINE | re.DOTALL)
+    # Only names that are safe to put in the CI file's shell commands.
+    return re.findall(r"^([A-Za-z0-9._-]+)\s*=\s*\[", found.group(1), re.MULTILINE) if found else []
+
+
+def python_install(root, commands):
+    """The CI lines that install what this repository declares, then any checking tool still missing."""
+    lines = []
+    text = read_text(root / "pyproject.toml")
+    if re.search(r"^\[tool\.poetry[\].]", text, re.MULTILINE):
+        lines += ["python -m pip install poetry", "poetry config virtualenvs.create false", "poetry install"]
+    elif (root / "setup.py").is_file() or re.search(r"^\[(project|build-system)\]", text, re.MULTILINE):
+        extras = ",".join(listed(text, "project.optional-dependencies"))
+        lines.append(f'python -m pip install -e ".[{extras}]"' if extras else "python -m pip install -e .")
+    groups = listed(text, "dependency-groups")
+    if groups:
+        lines.append('python -m pip install "pip>=25.1"')
+        lines.append("python -m pip install " + " ".join(f"--group {name}" for name in groups))
+    if (root / "Pipfile").is_file():
+        # pipenv installs into CI's Python only from a lock file, so one is made where none is committed.
+        lines += ["python -m pip install pipenv", "if [ ! -f Pipfile.lock ]; then pipenv lock; fi",
+                  "pipenv sync --system --dev"]
+    for tool in sorted({program(command) for command in commands.values()} & set(PYTHON_TOOLS)):
+        lines.append(f"python -m pip show -q {tool} >/dev/null 2>&1 || python -m pip install {tool}")
+    return lines
+
+
+def not_installed(commands):
+    """Programs a command runs that nothing in the CI file is known to install."""
+    return sorted({program(command) for command in commands.values()} - set(PYTHON_TOOLS) - set(ON_THE_RUNNER))
 
 
 def node_commands(root):
@@ -233,6 +280,8 @@ def write(root, answers):
     settings = merged_settings(root)
     branch = default_branch(root)
     workflow = TEMPLATE.read_text(encoding="utf-8").replace("branches: [main]", f"branches: [{json.dumps(branch)}]")
+    steps = python_install(root, answers["commands"])
+    workflow = workflow.replace("          # swfactory:python\n", "".join(f"          {line}\n" for line in steps))
     ignore = read_text(root / ".gitignore")
     config = {"commands": answers["commands"], "models": MODELS,
               "limits": {"max_changed_lines": answers["max_changed_lines"]}, "pr": answers["pr"]}
@@ -264,6 +313,9 @@ def write(root, answers):
             warnings.append(f"{name} is ignored by git, so teammates and CI will not get it")
     if branch not in GUARDED_BRANCHES:
         warnings.append(f"the guard only protects branches named main or master, not {branch}")
+    for name in not_installed(answers["commands"]):
+        warnings.append(f"the CI file installs nothing called {name}; add it there unless your dependencies or "
+                        "the runner provide it")
     if not shutil.which("gitleaks"):
         warnings.append("gitleaks is not installed; every build will fail its secret scan until it is")
     return {"written": list(files), "warnings": warnings}

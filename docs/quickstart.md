@@ -32,7 +32,7 @@ It proposes your test, lint and type check commands, asks you to confirm them, a
 | `.claude/settings.json` | points teammates to the plugin |
 | `.gitignore` | ignores `.factory/`, where run files live |
 
-Read the CI file and adjust the setup steps for your project: every tool your commands use must be installed there.
+The CI file installs what the root of your repository declares: `requirements*.txt`, a package in `pyproject.toml` or `setup.py` with its extras and dependency groups, Poetry, `Pipfile` and Node packages. It adds pytest, ruff, flake8 or mypy if a command needs one that none of those brought in, at its latest version. `init` names any other program it cannot install. Read the file and adjust it: every tool your commands use must be installed there.
 
 **Commit these files before your first build.** A build reads the config from the commit, so that a change cannot loosen its own rules. Once the config exists, agents cannot edit it; you can.
 
