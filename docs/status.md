@@ -17,7 +17,8 @@ Both carry a `version`, now `1`. It changes if a field changes meaning or goes; 
 - `file` is relative to the worktree or the repository, and null for anything outside them.
 - `finished` is set when the agent stops, or when its session ends (`ended` says which).
 - **It cannot prove that a build is running.** A session that is killed sends no end, so compare `updated` with the time now and say "quiet", not "working".
-- An agent appears once one of its own calls names the task.
+- An agent appears once one of its own calls names the task. A spec writer reads older specs, so it appears only when it writes its own.
+- When an agent makes several calls at once, `running` turns false as soon as the first one ends.
 - No commands, output or prompts are kept, so there are no log lines to show.
 
 ## States

@@ -70,6 +70,28 @@ class Activity(RepoTest):
         self.assertEqual(self.activity("security")["ended"], "finished")
         self.assertEqual((self.activity()["ended"], self.activity()["running"]), ("session ended", False))
 
+    def test_a_spec_writer_belongs_to_the_spec_it_writes(self):
+        self.write(".factory/002-y/spec.md", SPEC)
+        mine = str(self.repo / ".factory" / "002-y" / "spec.md")
+        self.hook("PreToolUse", "spec-writer", tool="Read", file_path=str(self.run_dir / "spec.md"))
+        self.assertFalse((self.repo / ".factory" / ".activity" / "001-x").exists())
+        self.hook("PreToolUse", "spec-writer", tool="Write", file_path=mine)
+        self.assertEqual(self.activity("spec-writer", "002-y")["doing"], "editing")
+        self.assertFalse((self.repo / ".factory" / ".activity" / "001-x").exists())
+
+    def test_a_resumed_agent_is_no_longer_finished(self):
+        spec = str(self.run_dir / "spec.md")
+        for resume in ("SubagentStart", "PreToolUse"):
+            self.hook("PreToolUse", tool="Read", file_path=spec)
+            self.hook("SubagentStop")
+            self.hook(resume, **({"tool": "Read", "file_path": spec} if resume == "PreToolUse" else {}))
+            self.assertEqual((self.activity()["finished"], self.activity()["ended"]), (None, None))
+
+    def test_a_call_that_names_no_task_keeps_the_one_known(self):
+        self.hook("PreToolUse", tool="Read", file_path=str(self.run_dir / "spec.md"))
+        self.hook("PreToolUse", tool="Read", file_path=str(self.repo / "README.md"))
+        self.assertEqual(self.activity()["file"], "README.md")
+
     def test_others_write_nothing(self):
         for agent in ("general-purpose", None):
             self.script("note_activity.py", event={"cwd": str(self.repo), "hook_event_name": "PreToolUse",

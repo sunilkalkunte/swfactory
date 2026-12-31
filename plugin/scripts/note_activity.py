@@ -33,6 +33,24 @@ def shown_path(root, task, given):
     return None
 
 
+def named_task(root, role, event):
+    """The task this call shows the agent to be on, or None.
+
+    A spec writer reads earlier specs for reference, so only the spec it writes says which task is its own.
+    """
+    given = event.get("tool_input") or {}
+    if role == "spec-writer":
+        if event.get("tool_name") not in ("Write", "Edit"):
+            return None
+        path = given.get("file_path")
+        given = {"file_path": path} if isinstance(path, str) and path.endswith("/spec.md") else {}
+    for value in given.values():
+        found = TASK.search(value) if isinstance(value, str) else None
+        if found and (root / ".factory" / found.group(1)).is_dir():
+            return found.group(1)
+    return None
+
+
 def session_ended(event):
     cwd = Path(event.get("cwd") or ".").resolve()
     folder = next((p / ".factory" / ".activity" for p in (cwd, *cwd.parents)
@@ -64,16 +82,13 @@ def note(event):
     activity = root / ".factory" / ".activity"
     # Which task an agent is on is only known once a call of its own names one.
     known = activity / ".agents" / f"{agent}.json"
-    seen = read_json(known) or {"task": None, "started": now()}
-    given = event.get("tool_input") or {}
-    if not seen["task"]:
-        for value in given.values():
-            found = TASK.search(value) if isinstance(value, str) else None
-            if found and (root / ".factory" / found.group(1)).is_dir():
-                seen["task"] = found.group(1)
-                break
-    known.parent.mkdir(parents=True, exist_ok=True)
-    write_json(known, seen)
+    seen = read_json(known)
+    found = None if seen and seen["task"] else named_task(root, role, event)
+    # Written only when there is something new, so calls made together cannot undo what another found.
+    if not seen or found:
+        seen = {"task": found, "started": seen["started"] if seen else now()}
+        known.parent.mkdir(parents=True, exist_ok=True)
+        write_json(known, seen)
     task = seen["task"]
     if not task:
         return
@@ -82,11 +97,14 @@ def note(event):
     saved = read_json(target) or {}
     if saved.get("agent") != agent:
         saved = {}
+    given = event.get("tool_input") or {}
     moment = now()
     record = {"version": 1, "task": task, "role": role, "agent": agent, "session": str(event.get("session_id")),
               "started": seen["started"], "updated": moment, "finished": saved.get("finished"),
               "ended": saved.get("ended"), "doing": saved.get("doing"), "running": False,
               "file": saved.get("file")}
+    if name in ("SubagentStart", "PreToolUse"):
+        record.update(finished=None, ended=None)  # it may have been resumed
     if name == "PreToolUse":
         record.update(doing=DOING.get(event.get("tool_name"), "other"), running=True,
                       file=shown_path(root, task, given.get("file_path")))
