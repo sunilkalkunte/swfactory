@@ -122,11 +122,18 @@ class MergeFromAScript(GuardTest):
                         "git commit -m 'block gh pr merge'", "python3 -m pytest -q"):
             self.assertAllowed("Bash", command=command)
 
+    def test_running_the_merge_script_is_blocked(self):
+        for command in (f"python3 {SCRIPTS / 'merge_change.py'} 001-x",
+                        "python3 -c 'from merge_change import merge'"):
+            self.assertBlocked("Bash", command=command)
+
     def test_the_factory_scripts_still_run(self):
-        hooks = {"record_approval.py", "save_verdict.py", "note_spec.py"}
+        hooks = {"record_approval.py", "save_verdict.py", "note_spec.py", "merge_change.py"}
         for script in sorted(p for p in SCRIPTS.glob("*.py") if p.name not in hooks):
             with self.subTest(script=script.name):
                 self.assertAllowed("Bash", command=f'python3 "{script}" 001-x')
+        sync = SCRIPTS / "sync.py"
+        self.assertAllowed("Bash", command=f'python3 "{sync}"')  # as the new skill runs it
 
 
 class AgentSession(unittest.TestCase):
@@ -157,6 +164,17 @@ class SaveVerdict(RepoTest):
             self.saved.unlink(missing_ok=True)
             self.verdict("code", self.sha, event=event)
             self.assertEqual(json.loads(self.saved.read_text())["verdict"], "pass")
+
+    def logged(self):
+        log = (self.repo / ".factory" / "events.jsonl").read_text().splitlines()
+        return [json.loads(line)["result"] for line in log if '"verdict"' in line]
+
+    def test_a_report_that_arrives_by_both_routes_is_logged_once(self):
+        for event in ("PostToolUse", "SubagentStop"):
+            self.verdict("code", self.sha, event=event)
+        self.assertEqual(self.logged(), ["pass"])
+        self.verdict("code", self.sha, "changes")
+        self.assertEqual(self.logged(), ["pass", "changes"])
 
     def test_the_strictest_verdict_wins(self):
         self.verdict("code", self.sha, "changes")

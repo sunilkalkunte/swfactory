@@ -16,7 +16,7 @@ from common import CONFIG, FactoryError, git, main_root
 
 MAIN = ("main", "master")
 # Files only the factory's scripts and hooks may write.
-PROTECTED = (r"(factory\.config\.json|\.factory/[^\s'\"]*(approval\.json|run\.json|result\.(json|md)|round-\d+)"
+PROTECTED = (r"(factory\.config\.json|\.factory/[^\s'\"]*(approval\.json|run\.json|builder\.json|result\.(json|md)|round-\d+)"
              r"|\.factory/([a-z0-9-]+/)?(status\.json|events\.jsonl)"
              r"|\b(security|code|ux|approver|checks)\.json)")
 SPEC = r"\.factory/[^\s'\"]*spec\.md"
@@ -29,6 +29,8 @@ UNMARKS = re.compile(r"(\bunset\b|\s-u)\s+CLAUDE(CODE|_CODE_SESSION_ID)\b|\bCLAU
 # Run by Claude Code itself. An agent running one could make up an approval or a verdict.
 HOOKS = {"record_approval.py", "save_verdict.py", "note_spec.py"}
 HOOK_IMPORTS = re.compile(r"\b(record_approval|save_verdict|note_spec)\b")
+# Merges a pull request. Only publish.py calls it, after checking every condition.
+MERGE_SCRIPT = "merge_change.py"
 APPROVE = re.compile(r"(?<![\w.-])/(swfactory:)?approve(?![\w/.-])")
 # Words that may come before the program that a command really starts.
 WRAPPERS = {"env", "nohup", "time", "exec", "command", "setsid", "timeout", "nice", "stdbuf", "xargs",
@@ -136,7 +138,7 @@ def bash_problem(command, cwd, whole=None):
         return "agents may not run the factory's hooks"
     if UNMARKS.search(command):
         return "agents may not hide that they are agents"
-    if INLINE_CODE.search(command) and MERGES.search(command):
+    if INLINE_CODE.search(command) and (MERGES.search(command) or re.search(r"\bmerge_change\b", command)):
         return "agents may not merge"
     for segment in re.split(r"&&|\|\||[;\n|]", command):
         # Redirections and a trailing & are not arguments.
@@ -149,6 +151,8 @@ def bash_problem(command, cwd, whole=None):
             return "agents may not push to main"
         if any(Path(target).name in HOOKS for target in run_targets(parts)):
             return "agents may not run the factory's hooks"
+        if any(Path(target).name == MERGE_SCRIPT for target in run_targets(parts)):
+            return "agents may not merge"
         if starts_claude(parts) and APPROVE.search(whole):
             return "agents may not approve specs"
         if merges_in_a_script(parts, cwd):

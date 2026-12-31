@@ -82,7 +82,18 @@ class RepoTest(unittest.TestCase):
 
     def build(self, path="app/feature.py", text="NEW = 2\n"):
         self.write(path, text, base=self.tree)
-        return self.commit("feature", cwd=self.tree)
+        sha = self.commit("feature", cwd=self.tree)
+        self.builder(f"Committed {sha}.")
+        return sha
+
+    def builder(self, message, event="SubagentStop"):
+        payload = {"cwd": str(self.repo), "agent_type": "swfactory:builder", "hook_event_name": event}
+        if event == "PostToolUse":
+            payload.update(tool_name="SubagentHandback", tool_input={"message": message})
+        else:
+            payload["last_assistant_message"] = message
+        done = self.script("save_verdict.py", event=payload)
+        self.assertEqual(done.returncode, 0, done.stderr)
 
     def check(self):
         return self.script("checks.py", "run", "001-x")

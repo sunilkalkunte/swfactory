@@ -20,8 +20,9 @@ Both carry a `version`, now `1`. It changes if a field changes meaning or goes; 
 | `checks_failed` | The last checked commit failed a check | [example](examples/status/checks_failed.json) |
 | `reviewing` | The checks passed; the gate has not decided | [example](examples/status/reviewing.json) |
 | `waiting_for_ci` | The pull request is open and CI is running | [example](examples/status/waiting_for_ci.json) |
-| `would_merge` | The gate says it would merge. A person merges | [example](examples/status/would_merge.json) |
+| `would_merge` | The gate says it would merge. A person merges it, or auto-merge tries to | [example](examples/status/would_merge.json) |
 | `needs_human` | A person must decide; `reasons` says why | [example](examples/status/needs_human.json) |
+| `merged` | The pull request was merged, by auto-merge or by a person | [example](examples/status/merged.json) |
 
 An [example event log](examples/events.jsonl) is also given.
 
@@ -31,7 +32,9 @@ An [example event log](examples/events.jsonl) is also given.
 - **A script that is stopped part way leaves the last state**, so `checking` or `waiting_for_ci` can be out of date. Compare `updated` with the time now.
 - **While the builder is fixing findings, the state stays `reviewing` or `checks_failed`** until the next checks start.
 - **If opening the pull request fails**, the state is `needs_human` with a `pull_request` event whose result is `failed`. `reasons` can then be empty: the error text is shown in the session only, as it can hold a token.
-- **There is no state before the spec is written**, and none for merged or stopped tasks yet.
+- **There is no state before the spec is written**, and none for stopped tasks yet.
+- **A merge by a person is recorded later.** The task stays `would_merge` or `needs_human` until `/swfactory:new`, a build start or `scripts/sync.py` asks GitHub. The `merge` event has the actor `person`, and its time is when it was recorded, not when it was merged. It is recorded only if the pull request's head is the commit the gate decided on. A merge made without a pull request is not recorded, nor is one whose pull request changed after the review, for example with GitHub's "Update branch".
+- **A `merge` event with the result `not merged`** leaves the state `would_merge`; the reasons are shown in the session only.
 - **The builder has no event of its own.** `checks_started` names the commit it made.
 - **`model` is the model the config asks for.** Claude Code does not tell a hook which model ran.
 - **No check output, error text or reviewers' prose.** `reasons` can name files and field names. Read the verdict files for the findings.

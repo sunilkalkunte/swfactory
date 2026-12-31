@@ -70,7 +70,9 @@ def build(root, feature, state=None):
                                   "advisory": severities.count("advisory")}
 
     if state is None:
-        if not started:
+        if started and started.get("merged"):
+            state = "merged"
+        elif not started:
             approved = spec_status(spec) == "approved" and approval_problem(root, feature) is None
             state = "approved" if approved else "awaiting_approval"
         elif result:

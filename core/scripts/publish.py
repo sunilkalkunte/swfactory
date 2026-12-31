@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Open a pull request for a built feature and wait for CI. A person merges it.
+"""Open a pull request for a built feature and wait for CI. A person merges it, unless the repository has
+opted into auto-merge and nothing needs a person.
 
     publish.py <id>
 
-Runs only if the config at the base commit says "pr": true. Exit codes: 0 ready to merge, 1 needs a person.
+Runs only if the config at the base commit says "pr": true. Exit codes: 0 merged or ready to merge, 1 needs a person.
 """
 import json
 import subprocess
@@ -12,6 +13,7 @@ import time
 
 from common import FactoryError, git, load_config, main_root, read_json, rounds, run_dir, write_json
 from gate import evaluate, report
+from merge_change import merge, opted_in
 from status import record
 
 LABEL = "needs-human"
@@ -27,7 +29,7 @@ def gh(cwd, *args, check=True):
 def body(run, result):
     spec = (run / "spec.md").read_text(encoding="utf-8")
     folder = rounds(run)[-1][1]
-    parts = [report(result), "## Spec", "", spec, "## Verdict details"]
+    parts = [report(result, public=True), "## Spec", "", spec, "## Verdict details"]
     for name in result["verdicts"]:
         parts += ["", f"<details><summary>{name}</summary>", "", "```json",
                   (folder / f"{name}.json").read_text(encoding="utf-8").strip(), "```", "</details>"]
@@ -50,6 +52,8 @@ def publish(root, feature):
         raise FactoryError(f"{feature} has not been started")
     if load_config(root, state["base"]).get("pr") is not True:
         return None
+    if state.get("merged"):
+        raise FactoryError("this feature is already merged")
     worktree = run / "worktree"
     result = evaluate(root, feature)
     done = rounds(run)
@@ -114,8 +118,17 @@ def main(argv):
     if result is None:
         print('No pull request: the config does not say "pr": true.')
         return 0
-    print(report(result) + f"\nPull request: {result['pr']}\nA person merges it.")
-    return 0 if result["result"] == "would merge" else 1
+    print(report(result) + f"\nPull request: {result['pr']}")
+    if result["result"] != "would merge":
+        print("A person merges it.")
+        return 1
+    root = main_root(".")
+    state = read_json(run_dir(root, argv[0]) / "run.json")
+    if opted_in(root, state["base"]):
+        print(merge(root, argv[0], result["sha"])[1])
+    else:
+        print("A person merges it.")
+    return 0
 
 
 if __name__ == "__main__":

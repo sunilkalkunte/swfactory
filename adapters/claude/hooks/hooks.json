@@ -25,7 +25,7 @@
     ],
     "SubagentStop": [
       {
-        "matcher": "^swfactory:(security-reviewer|code-reviewer|ux-reviewer|approver)$",
+        "matcher": "^swfactory:(builder|security-reviewer|code-reviewer|ux-reviewer|approver)$",
         "hooks": [
           { "type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/save_verdict.py"] }
         ]

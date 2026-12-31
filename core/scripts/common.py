@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import subprocess
 import tempfile
 from fnmatch import fnmatch
@@ -81,6 +82,38 @@ def agent_session(environ=os.environ, ancestors=ancestor_names):
     return None
 
 
+def venv(root):
+    """The repository's own virtual environment, or None."""
+    for name in (".venv", "venv"):
+        folder = Path(root) / name
+        if (folder / "pyvenv.cfg").is_file() and (folder / "bin").is_dir():
+            return folder.resolve()
+    return None
+
+
+def with_venv(root, environ):
+    """The environment for a project command, with the repository's virtual environment first.
+
+    A worktree has none of its own, so this is what lets a command there find the tools installed in
+    the main checkout, whether or not the person activated it.
+    """
+    env = dict(environ)
+    folder = venv(root)
+    if folder:
+        env["VIRTUAL_ENV"] = str(folder)
+        env["PATH"] = os.pathsep.join(filter(None, [str(folder / "bin"), env.get("PATH")]))
+    return env
+
+
+def in_venv(root, command):
+    """The same for a command that an agent will type into its own shell."""
+    folder = venv(root)
+    if not folder or not isinstance(command, str):
+        return command
+    return (f"export VIRTUAL_ENV={shlex.quote(str(folder))} "
+            f"PATH={shlex.quote(str(folder / 'bin'))}:\"$PATH\" && {command}")
+
+
 def git(cwd, *args):
     done = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True)
     if done.returncode:
@@ -147,6 +180,12 @@ def spec_hash(text):
     """Everything in the spec except its status line."""
     kept = re.sub(r"^status:.*\n", "", text, count=1, flags=re.MULTILINE)
     return hashlib.sha256(kept.strip().encode("utf-8")).hexdigest()
+
+
+def low_risk(spec):
+    """Whether the frontmatter says risk: low. The body holds the requirement word for word and can say anything."""
+    frontmatter = spec.split("\n---", 1)[0] if spec.startswith("---\n") else ""
+    return re.findall(r"^risk:(.*)$", frontmatter, re.MULTILINE) == [" low"]
 
 
 def open_questions(text):
@@ -297,6 +336,8 @@ def weakened(worktree, base, item):
     reasons = []
     if sum(bool(check.search(line)) for line in removed) > sum(bool(check.search(line)) for line in added):
         reasons.append(f"tests or assertions were removed: {path}")
-    if any(skip.search(line) for line in added):
+    # "# fmt: skip" tells a formatter to leave a line alone. It skips no test.
+    formatter = re.compile(r"#\s*(fmt|isort|yapf):\s*skip\b")
+    if any(skip.search(formatter.sub("", line)) for line in added):
         reasons.append(f"a test skip was added: {path}")
     return reasons
