@@ -8,6 +8,7 @@ It also says whether the change is ready for a person to test: reviewed, with no
 Exit codes: 0 would merge, 1 needs a person.
 """
 import json
+import re
 import shlex
 import sys
 from pathlib import Path
@@ -22,7 +23,7 @@ def evaluate(root, feature):
     state = read_json(run / "run.json")
     worktree = run / "worktree"
     result = {"id": feature, "result": "needs human", "sha": "", "round": 0, "reasons": [], "verdicts": {},
-              "ci": "not checked", "test": {"ready": False, "why_not": [], "preview": False}}
+              "ci": "not checked", "test": {"ready": False, "why_not": [], "preview": False, "try": []}}
     reasons, why_not = result["reasons"], result["test"]["why_not"]
 
     def problem(reason, untestable=False):
@@ -92,12 +93,24 @@ def evaluate(root, feature):
             problem(f"the {reviewer} verdict has a blocking finding", True)
         if reviewer == "approver":
             criteria = verdict.get("criteria") or []
-            if not criteria or not all(c.get("met") is True for c in criteria):
+            if not criteria or not all(c.get("met") is True or person_check(c) for c in criteria):
                 problem("the approver did not confirm every acceptance criterion", True)
+            for criterion in filter(person_check, criteria):
+                name = str(criterion.get("id", ""))
+                name = name if re.fullmatch(r"AC-\d+", name) else "a criterion"
+                # The reason reaches the status file, so the approver's words stay out of it.
+                problem(f"a person has to check {name}")
+                result["test"]["try"].append(f"{name}: {person_check(criterion)}")
     result["test"]["ready"] = not why_not
     if not reasons:
         result["result"] = "would merge"
     return result
+
+
+def person_check(criterion):
+    """What a person has to try for this criterion, on one line, or "" if nothing."""
+    text = criterion.get("person_check")
+    return " ".join(text.split()) if isinstance(text, str) else ""
 
 
 def parse_verdict_data(saved, reviewer):
@@ -125,6 +138,8 @@ def report(result, public=False):
     lines += [f"- {name}: {verdict}" for name, verdict in result["verdicts"].items()] or ["- none"]
     lines += ["", "## Reasons a person must decide", ""]
     lines += [f"- {reason}" for reason in result["reasons"]] or ["- none"]
+    if result["test"].get("try"):
+        lines += ["", "## Check these yourself", ""] + [f"- {item}" for item in result["test"]["try"]]
     return "\n".join(lines) + "\n"
 
 

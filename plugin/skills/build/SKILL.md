@@ -66,7 +66,7 @@ It opens the pull request, waits for CI and labels it if a person must decide. I
 
 Offer testing only if the gate's `Test:` line says ready, and then only through the link. Do not point the person at the worktree to test.
 
-Run `publish.py` first, so a merge is settled before testing. If the gate gives a `preview.py` command, run that command in the background and wait for a line starting `Test link:`. Show the person the link, the commit and anything it says they must decide. The link lasts while the command runs. If the command stops instead, show why. An app that only prints its sign-in link to a real terminal must be started by the person: give them the command to run in their own terminal, from the repository root.
+Run `publish.py` first, so a merge is settled before testing. If the gate gives a `preview.py` command, run that command in the background and wait for a line starting `Test link:`. Show the person the link, the commit, anything it says they must decide and everything it asks them to check. If there is no link, still show the gate's "Check these yourself" list. The link lasts while the command runs. If the command stops instead, show why. An app that only prints its sign-in link to a real terminal must be started by the person: give them the command to run in their own terminal, from the repository root.
 
 ## Report
 

@@ -59,7 +59,8 @@ Reply with one JSON object and nothing else, matching this schema:
         "properties": {
           "id": { "type": "string" },
           "met": { "type": "boolean" },
-          "evidence": { "type": "string" }
+          "evidence": { "type": "string" },
+          "person_check": { "type": "string", "description": "What a person has to try, when only a person can confirm the criterion" }
         }
       }
     }
