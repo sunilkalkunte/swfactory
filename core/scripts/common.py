@@ -128,6 +128,19 @@ def git(cwd, *args):
     return done.stdout
 
 
+def remote_head(cwd, branch):
+    """The commit of a branch on origin, "" if it has no such branch, or None if origin cannot be asked."""
+    try:
+        done = subprocess.run(["git", "-C", str(cwd), "ls-remote", "origin", f"refs/heads/{branch}"],
+                              capture_output=True, text=True, timeout=30,
+                              env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+    except subprocess.TimeoutExpired:
+        return None
+    if done.returncode:
+        return None
+    return done.stdout.split()[0] if done.stdout.split() else ""
+
+
 def worktrees(cwd):
     """All worktrees of the repository, the main one first."""
     found = []

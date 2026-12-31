@@ -1,4 +1,5 @@
 import json
+import shutil
 import unittest
 
 from helpers import SPEC, RepoTest
@@ -301,6 +302,44 @@ class HandMerges(MergeTest):
         json.loads(done.stdout)
         self.assertIn("001-x: recorded as merged", done.stderr)
         self.assertEqual(self.state(), "merged")
+
+
+class FailedPush(MergeTest):
+    """A git that fails a push, after really sending something or not."""
+
+    def failing_push(self, sends, lookup="exec {git} \"$@\""):
+        real = shutil.which("git")
+        lookup = lookup.format(git=real)
+        self.write("bin/git", f"""#!/bin/sh
+case "$*" in
+  *ls-remote*) {lookup};;
+  *"push -u origin"*) {sends.format(git=real)}; echo "reference already exists" >&2; exit 1;;
+esac
+exec {real} "$@"
+""", base=self.temp)
+        (self.temp / "bin" / "git").chmod(0o755)
+        return self.publish()
+
+    def test_it_goes_on_when_github_has_the_commit(self):
+        done = self.failing_push('{git} "$@"')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue((self.github / "merged").exists())
+
+    def assertStopped(self, sends, **kwargs):
+        done = self.failing_push(sends, **kwargs)
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("reference already exists", done.stderr)
+        self.assertFalse((self.github / "created").exists())
+
+    def test_it_stops_when_nothing_arrived(self):
+        self.assertStopped(":")
+
+    def test_it_stops_when_github_has_another_commit(self):
+        self.assertStopped('{git} push -q origin main:refs/heads/factory/001-x')
+
+
+    def test_it_stops_when_github_cannot_be_asked(self):
+        self.assertStopped('{git} "$@"', lookup="exit 1")
 
 
 class OptedOut(MergeTest):
