@@ -62,7 +62,7 @@ Do not run it in bypass permissions mode. Its scripts and hooks run with your pe
 
 Version 0.1, built-in reviewers only. Commands and checks are detected for Python and Node; other stacks work if you give the commands and edit the CI file. It has been run on macOS. Windows is not supported.
 
-On real GitHub, with a Python repository, the generated CI file, pull requests from builds, the `needs-human` label, one auto-merge and the record of merges made by hand have been run. CI for Node has not.
+On real GitHub, the generated CI file has been run for Python and npm projects, not for pnpm or yarn. Pull requests from builds, the `needs-human` label, one auto-merge and the record of merges made by hand have been run with a Python repository.
 
 The checks see only basic environment variables and the ones named in `"env"` in `factory.config.json`; the builder's own shell is not limited. See [environment variables](docs/quickstart.md#environment-variables).
 
