@@ -307,7 +307,7 @@ Each part is one pull request.
 | 3b.6 Mark auto-merge experimental | `README.md`, quickstart, `init` skill and warning, this plan | Every place that offers it says so | The `init` warning | Low | |
 | 3b.7 Versions and releases | `plugin.json`, `CHANGELOG.md`, `ci.yml`, docs | A tagged release exists; CI fails if `plugin/` differs from it under the same version. `init` does not pin teammates to a release | The version check; `claude plugin update` picks up a new version | Medium | 3b.1 |
 | 3b.8 Missing tools | `hooks.json`, `init` skill | Without `python3`, other projects still work and factory repositories stop with a clear message; Windows or a missing tool is reported. From the documentation, not yet tested: a missing `python3` makes the blocking guard stop commands and edits in every project | The hook run with no `python3` on the PATH | High | |
-| 3b.9 Clean install test (the maintainer) | A checklist | A fresh account goes from the quickstart to a merged feature, then removes the plugin | By hand | | 3b.1 to 3b.8 |
+| 3b.9 Clean install test (the maintainer) | A [checklist](docs/install-test.md) | A fresh account goes from the quickstart to a merged feature, then removes the plugin | By hand | | 3b.1 to 3b.8 |
 
 ### Before v1.0
 
