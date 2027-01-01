@@ -60,7 +60,7 @@ Do not run it in bypass permissions mode. Its scripts and hooks run with your pe
 
 ## Status
 
-Version 0.1, built-in reviewers only. Commands and checks are detected for Python and Node; other stacks work if you give the commands and edit the CI file. It has been run on macOS. Windows is not supported.
+Version 0.2, built-in reviewers only ([changelog](CHANGELOG.md)). Commands and checks are detected for Python and Node; other stacks work if you give the commands and edit the CI file. It has been run on macOS. Windows is not supported.
 
 On real GitHub, the generated CI file has been run for Python and npm projects, not for pnpm or yarn. Pull requests from builds, the `needs-human` label, one auto-merge and the record of merges made by hand have been run with a Python repository.
 
@@ -72,7 +72,7 @@ For Node, only npm has been tried, not pnpm or yarn. Checks run in a worktree in
 
 ## Working on it
 
-`plugin/` is generated from `core/` and `adapters/claude/`. Edit those, then run `python3 build.py` and `python3 -m unittest discover -s tests`. The design is in [PLAN.md](PLAN.md).
+`plugin/` is generated from `core/` and `adapters/claude/`. Edit those, then run `python3 build.py` and `python3 -m unittest discover -s tests`. The design is in [PLAN.md](PLAN.md), and [releasing](docs/releasing.md) says how a version goes out.
 
 ## Licence
 

@@ -55,10 +55,9 @@ The only hard stop is to run agents under a separate identity that cannot merge 
 
 ## Getting fixes
 
-An installed copy stays on its version until the version number changes. While it stays the same, reinstall to get a fix:
+Fixes come out as new versions, listed in [CHANGELOG.md](CHANGELOG.md). Claude Code does not update this plugin by itself unless you turn auto-update on under Marketplaces in `/plugin`. To update, refresh the marketplace first, or the new version may not be seen:
 
-    /plugin uninstall swfactory@swfactory
-    /plugin marketplace update swfactory
-    /plugin install swfactory@swfactory
+    claude plugin marketplace update swfactory
+    claude plugin update swfactory@swfactory
 
-If a repository also has it installed with project scope, do the same there with `--scope project`, or the old copy stays.
+If a repository also has it installed with project scope, run the second command there too with `--scope project`, or the old copy stays. Then restart Claude Code.

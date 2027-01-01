@@ -3,9 +3,12 @@
 
     python3 build.py          write plugin/
     python3 build.py --check  fail if plugin/ is out of date
+    python3 build.py --check-version
+                              fail if plugin/ differs from the release tagged with its version
 """
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -70,7 +73,35 @@ def existing():
     }
 
 
+def git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+
+
+def check_version():
+    """An installed copy changes only when the version does, so a released version's files must not change."""
+    version = json.loads(read(ADAPTER / "plugin.json"))["version"]
+    tag = f"swfactory--v{version}"  # the name `claude plugin tag` gives a release
+    tags = git("tag", "--list", tag)
+    if tags.returncode:
+        print(f"the tags could not be read: {tags.stderr.strip()}")
+        return 1
+    if not tags.stdout.strip():
+        print(f"{version} is not released yet: there is no tag {tag}")
+        return 0
+    differs = git("diff", "--quiet", f"refs/tags/{tag}", "--", "plugin").returncode
+    if differs == 0:
+        print(f"plugin/ is the same as the release {tag}")
+        return 0
+    if differs == 1:
+        print(f"plugin/ has changed since {tag}. Raise the version in adapters/claude/plugin.json and run build.py.")
+    else:
+        print(f"plugin/ could not be compared with {tag}")
+    return 1
+
+
 def main():
+    if "--check-version" in sys.argv[1:]:
+        return check_version()
     files = generate()
     if "--check" in sys.argv[1:]:
         current = existing()
