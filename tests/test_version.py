@@ -50,6 +50,7 @@ class VersionCheck(unittest.TestCase):
         self.write("README.md", "new")
         self.commit()
         self.assertCheck(0, "same as the release")
+        self.assertCheck(0, "newest release tag: swfactory--v1.0.0")
 
     def test_a_changed_plugin_needs_a_new_version(self):
         self.git("tag", "swfactory--v1.0.0")

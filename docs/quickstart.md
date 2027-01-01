@@ -3,7 +3,8 @@
 ## You need
 
 - Claude Code 2.1.323 or later
-- `git`, `python3` and [`gitleaks`](https://github.com/gitleaks/gitleaks) on your PATH
+- `git`, `python3` 3.9 or later and [`gitleaks`](https://github.com/gitleaks/gitleaks) on your PATH
+- macOS or Linux. Do not install it on Windows: it is not supported, and may block commands in every project there
 - [`gh`](https://cli.github.com), signed in, if you want pull requests
 - A git repository with at least one commit, and tests that pass
 - For Python, your tools installed in `.venv` or `venv` at the root of the repository, or already on your PATH. swfactory finds that folder itself; you do not need to activate it

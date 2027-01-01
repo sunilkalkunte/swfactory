@@ -28,7 +28,7 @@ INTERPRETER = re.compile(r"python[\d.]*|node|source|sh|bash|zsh|dash")
 INLINE_CODE = re.compile(r"\b(python[\d.]*|node)\b[^\n]*(\s-[ce]\b|<<)")
 UNMARKS = re.compile(r"(\bunset\b|\s-u)\s+CLAUDE(CODE|_CODE_SESSION_ID)\b|\bCLAUDE(CODE|_CODE_SESSION_ID)=")
 # Run by Claude Code itself. An agent running one could make up an approval or a verdict.
-HOOKS = {"record_approval.py", "save_verdict.py", "note_spec.py", "note_activity.py"}
+HOOKS = {"record_approval.py", "save_verdict.py", "note_spec.py", "note_activity.py", "run_hook.sh"}
 HOOK_IMPORTS = re.compile(r"\b(record_approval|save_verdict|note_spec|note_activity)\b")
 # Merges a pull request. Only publish.py calls it, after checking every condition.
 MERGE_SCRIPT = "merge_change.py"
