@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- `/swfactory:strict` checks whether GitHub would stop an agent from merging without you: the account, the token, the branch rules, bypass and code owners. It reads and reports only.
+- [Strict mode](docs/strict-mode.md) describes the setup it checks.
+
 ## 0.4.0
 
 - The guard now checks MCP tools. It blocks those that merge, turn on auto-merge, change branch rules, delete a repository or write to a protected branch, going by their names.

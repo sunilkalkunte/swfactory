@@ -42,7 +42,7 @@ With `"auto_merge": true`, `publish.py` can merge without anyone looking. The bu
 
 Protect your default branch with a ruleset that requires a pull request, the `checks` job and an up-to-date branch. It stops a direct push and a merge with failing checks. It does not prove that the AI reviews or your approval happened, and an agent using your credentials can merge a passing pull request or edit the ruleset.
 
-The only hard stop is to run agents under a separate identity that cannot merge alone or change rules, with your review required. swfactory does not set this up.
+The only hard stop is to run agents under a separate identity that cannot merge alone or change rules, with your review required. swfactory does not set this up; [strict mode](docs/strict-mode.md) describes it, and `/swfactory:strict` checks GitHub's side of it. It holds only while the agent cannot reach your own login.
 
 ## What else to know
 

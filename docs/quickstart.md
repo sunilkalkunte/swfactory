@@ -50,6 +50,8 @@ The hooks protect `main`, `master` and your remote's default branch. If your def
 
     "default_branch": "trunk"
 
+To have GitHub hold agents back as well, see [strict mode](strict-mode.md).
+
 ## 4. Build a feature
 
     /swfactory:new "Show how many tasks are open on the home page"
