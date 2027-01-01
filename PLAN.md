@@ -343,7 +343,7 @@ Each part is one pull request.
 
 | Part | What and where | Done when | Tests | Risk | Needs |
 | --- | --- | --- | --- | --- | --- |
-| 3c.1 Prove the boundary | A throwaway repository; notes only | An agent identity can push a branch and open a pull request, but cannot merge it unreviewed, edit rules or change workflow files, and cannot reach the person's credentials. Also tried: whether low-risk changes can still merge unattended under those rules (not known to be possible) | Each attempted by hand | High | A second account or app |
+| 3c.1 Prove the boundary ([done](#what-3c1-showed)) | A throwaway repository; notes only | An agent identity can push a branch and open a pull request, but cannot merge it unreviewed, edit rules or change workflow files, and cannot reach the person's credentials. Also tried: whether low-risk changes can still merge unattended under those rules (not known to be possible) | Each attempted by hand | High | A second account or app |
 | 3c.2 Strict-mode check | `init.py`, a setup guide | Reports the identity in use, whether it is an admin, and the review rules. What it cannot see, including whether the person's credentials are reachable, is "could not check". It warns; it does not refuse | Faked `gh` replies | High | 3c.1 |
 | 3c.3 Auto-merge limits and record | `merge_change.py`, `gate.py`, `status.py`, schemas | Stays opt-in, experimental and `risk: low` only. The diff is still checked whatever the label says. Each attempt records risk, changed lines and a fixed reason when refused. After a merge the person can record "fine", "needed a fix" or "reverted" | One refusal per condition; each record | High | |
 | 3c.4 Approvals in one replaceable module | `record_approval.py`, `common.py`, the module | Records who, the spec hash, the base commit and when. Under strict mode, merge approval is the person's GitHub review of the exact head commit | Forged local file, changed spec, new commit | High | 3c.1 |
@@ -352,6 +352,34 @@ Each part is one pull request.
 | 3c.7 Claims | `README.md`, `SECURITY.md` | Each control is marked enforced by GitHub, a local safety net, or not enforced. Known limits stay listed until a fix is tested | Each claim matches a test | Medium | Updated by each part |
 
 3c.3 is judged after 10 low-risk changes have merged by themselves; any revert or follow-up fix is looked at first. So far there has been one, a one-line test change, which shows that the path works and nothing about how safe it is.
+
+### What 3c.1 showed
+
+Tried on a public throwaway repository in January 2027, as a second GitHub account with write access, using a classic token with `repo` and `read:org` and without `workflow`. The ruleset had no bypass, required the `checks` job on an up-to-date branch and required the code owner's review.
+
+| The second account tried to | Result |
+| --- | --- |
+| Push a branch and open a pull request | Worked |
+| Merge a change to an owned file without the owner's review | Refused |
+| Approve its own pull request | Refused |
+| Merge on an approval given before a new commit | Refused (with one required approval and stale approvals dismissed) |
+| Push to `main` | Refused |
+| Switch the ruleset off | Refused |
+| Push a changed CI workflow | Refused. With `workflow` on the token it is allowed |
+| Drop a file's owner in the pull request that changes it | Refused |
+| Merge a change to an unowned file with nobody approving, with zero required approvals | Worked, after `checks` passed |
+
+So GitHub can let some changes merge unattended while the rest wait for a person. It decides by **which files changed**, through `CODEOWNERS`, not by the spec's label.
+
+Not shown: a pull request touching both owned and unowned files (the attempt hit a merge conflict), a private repository, a GitHub App, or the "approval of the latest push" rule with zero required approvals. An agent running as the person on the same machine can still use the person's own login; that is for 3c.6.
+
+### Auto-merge under strict mode
+
+- swfactory's conditions still apply: `risk: low` and the rest. GitHub adds its own: a change to an owned file waits for the owner, whatever the label says.
+- The ruleset requires zero approvals and the code owner's review. `CODEOWNERS` owns everything, then leaves out the folders an agent may merge alone. Start with documents only.
+- Tests, CI files, `CODEOWNERS`, the factory config and security-related code stay owned: unowned tests could be weakened with nobody looking.
+- The agent's token must not have `workflow`. The strict-mode check (3c.2) reports a token that does.
+- A refusal by GitHub for want of a review should be logged as its own reason, not as `could_not_check`.
 
 ### Each known bypass
 
@@ -365,7 +393,7 @@ Each part is one pull request.
 | Desktop app and IDE extensions not tried | Test by hand |
 | Test link: file access, IPv6, other local programs | Reduced by 3c.6; the rest stated |
 | Auto-merge trusts local records, including verdicts and the builder record | Stays without the boundary, and is stated; 3c.1 looks for a way to close it |
-| An agent edits the ruleset | Test (3c.1) |
+| An agent edits the ruleset | Refused for a second account without admin rights (3c.1); not stopped for the person's own login |
 | Untrusted code, and repository text that steers agents | Stays: isolation limits the damage, not the steering |
 
 Reviewer verdicts and the builder record are made in the agent's session, so a person's review is the only control over them that an agent cannot write.
