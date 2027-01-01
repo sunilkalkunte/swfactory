@@ -12,10 +12,10 @@ The guard and the approval block are a safety net against an agent's mistakes. T
 
 The guard reads the text of a command and the script files it names.
 
-- **Other tools.** It checks only Bash, Edit, Write and NotebookEdit. An MCP tool, for example one from a GitHub server that pushes or merges, is never seen.
+- **Other tools.** It checks Bash, Monitor, PowerShell, Edit, Write, NotebookEdit and MCP tools. MCP tools are judged by name: merging, turning on auto-merge, changing rules, deleting a repository and writing to a protected branch are blocked. A tool with an unfamiliar name gets through, as does one that writes local files, including the factory's records, or runs scripts.
 - **Indirect commands.** A script run through `make`, a pipe or `python -m`, a command built from pieces, a target held in a shell variable, a git alias saved in config, or inline code such as `python3 -c` can push to `main` or write any file, including approvals and verdicts.
 - **Branch rules through other routes.** A `curl` call to GitHub's API can change or delete a ruleset.
-- **Other branches and repositories.** It protects branches named `main` or `master`, and does nothing in a repository without a `factory.config.json`.
+- **Other branches and repositories.** It protects `main`, `master`, the branch `origin/HEAD` names and `"default_branch"` from the config, and does nothing in a repository without a `factory.config.json`.
 
 ## What the approval block cannot stop
 

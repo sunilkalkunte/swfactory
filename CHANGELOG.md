@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- The guard now checks MCP tools. It blocks those that merge, turn on auto-merge, change branch rules, delete a repository or write to a protected branch, going by their names.
+- It protects your default branch, whatever it is called, as well as `main` and `master`. If yours has another name and you set up before this, add `"default_branch"` to `factory.config.json`.
+
 ## 0.3.0
 
 - Each attempt to auto-merge is logged with its risk, size and why it was refused.

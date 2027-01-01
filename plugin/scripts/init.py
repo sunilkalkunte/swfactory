@@ -305,6 +305,8 @@ def write(root, answers):
         config["auto_merge"] = True
     if answers.get("preview"):
         config["preview"] = answers["preview"]
+    if branch not in GUARDED_BRANCHES:
+        config["default_branch"] = branch  # so that the guard protects it in every clone
 
     files = {}
     if not {".factory", ".factory/", "/.factory", "/.factory/"} & set(ignore.splitlines()):
@@ -328,7 +330,8 @@ def write(root, answers):
         if ignored and ignored.returncode == 0:
             warnings.append(f"{name} is ignored by git, so teammates and CI will not get it")
     if branch not in GUARDED_BRANCHES:
-        warnings.append(f"the guard only protects branches named main or master, not {branch}")
+        warnings.append(f"{branch} is recorded as the default branch, which the guard protects as well as main and "
+                        "master; change default_branch in the config if that is wrong")
     for name in not_installed(answers["commands"]):
         warnings.append(f"the CI file installs nothing called {name}; add it there unless your dependencies or "
                         "the runner provide it")

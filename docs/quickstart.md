@@ -46,6 +46,10 @@ The plugin's hooks stop ordinary mistakes, not a determined command. In your rep
 
 The `checks` job can be picked after it has run once, for example on the pull request that adds these files. Private repositories may need a paid GitHub plan.
 
+The hooks protect `main`, `master` and your remote's default branch. If your default branch has another name, check that `factory.config.json` says so; `init` writes it:
+
+    "default_branch": "trunk"
+
 ## 4. Build a feature
 
     /swfactory:new "Show how many tasks are open on the home page"
