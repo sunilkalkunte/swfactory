@@ -4,7 +4,8 @@
 This is a safety net against mistakes, not a security barrier: it reads the command text and the
 scripts a command names. A push from a script, a merge that a script builds from pieces or imports
 from elsewhere, a git alias saved in config or a target held in a shell variable gets through.
-The hard boundary is a ruleset on main.
+MCP tools are judged by their names and branch, so one with an unfamiliar name gets through too.
+The hard boundary is a ruleset on the default branch.
 """
 import json
 import re
@@ -12,7 +13,7 @@ import shlex
 import sys
 from pathlib import Path
 
-from common import CONFIG, FactoryError, git, main_root
+from common import CONFIG, FactoryError, as_words, git, main_root, read_json
 
 MAIN = ("main", "master")
 # Files only the factory's scripts and hooks may write.
@@ -38,6 +39,52 @@ APPROVE = re.compile(r"(?<![\w.-])/(swfactory:)?(approve|outcome)(?![\w/.-])")
 WRAPPERS = {"env", "nohup", "time", "exec", "command", "setsid", "timeout", "nice", "stdbuf", "xargs",
             "do", "then", "else", "!"}
 WRITERS = {"rm", "mv", "cp", "tee", "truncate", "ln", "touch", "chmod", "dd", "rsync", "install"}
+# For MCP tools. A tool that starts with one of these, or ends in "read", changes nothing.
+READS = {"get", "list", "search", "read", "describe", "view", "show", "find", "check", "compare"}
+# Inputs that say a tool works on a repository, and not on files or documents of some other kind.
+REPOSITORY = {"owner", "repo", "repository", "project_id", "projectId", "repo_path"}
+
+
+def guarded(root):
+    """The branches agents may not write to: main, master and the repository's default branch."""
+    names = set(MAIN)
+    try:
+        head = git(root, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD").strip()
+        names.add(head.split("/", 1)[-1])
+    except FactoryError:
+        pass  # not set, as in a repository that was never cloned
+    config = read_json(root / CONFIG)
+    if isinstance(config, dict) and isinstance(config.get("default_branch"), str):
+        names.add(config["default_branch"])
+    return names
+
+
+def mcp_problem(tool, inputs, branches):
+    """Judged by the tool's name, never by the text it is given, which may only mention a merge."""
+    name = as_words(tool.split("__")[-1])
+    parts = name.split()
+    if not parts or parts[0] in READS or parts[-1] == "read":
+        return None
+    words = set(parts)
+    on_repository = bool(REPOSITORY & set(inputs))
+    merging = name.replace("merge request", "request_")  # "merge request" is a thing, not the act of merging
+    if ("merge" in merging.split() or "automerge" in words) and "disable" not in words and (
+            on_repository or words & {"auto", "automerge", "pull", "pr", "branch", "branches", "request"}):
+        return "agents may not merge"
+    if words & {"ruleset", "rulesets"} or {"branch", "protection"} <= words:
+        return "agents may not change branch rules"
+    if "delete" in words and words & {"repository", "repo"} and len(words) == 2:
+        return "agents may not delete a repository"
+    writes = ("push" in words or {"commit", "files"} <= words or (
+        words & {"file", "files", "ref"}
+        and words & {"create", "update", "delete", "write", "upload", "move"}
+        and not words & {"comment", "review", "note", "status"}))
+    if writes and on_repository:
+        branch = inputs.get("branch") or inputs.get("ref")
+        # No branch means the default one.
+        if not isinstance(branch, str) or branch.removeprefix("refs/heads/") in branches:
+            return "agents may not write to main or the default branch"
+    return None
 
 
 def words(segment):
@@ -110,7 +157,7 @@ def nested_commands(command):
     return found
 
 
-def pushes_to_main(after_git, cwd):
+def pushes_to_main(after_git, cwd, branches):
     while after_git and after_git[0].startswith("-"):
         if after_git[0] == "-C" and len(after_git) > 1:
             cwd = Path(cwd) / after_git[1]
@@ -129,12 +176,12 @@ def pushes_to_main(after_git, cwd):
                 name = git(cwd, "branch", "--show-current").strip()
             except FactoryError:
                 return True
-        if name in MAIN:
+        if name in branches:
             return True
     return False
 
 
-def bash_problem(command, cwd, whole=None):
+def bash_problem(command, cwd, branches, whole=None):
     whole = whole or command  # an approve command may be piped in from another part
     if INLINE_CODE.search(command) and HOOK_IMPORTS.search(command):
         return "agents may not run the factory's hooks"
@@ -149,8 +196,8 @@ def bash_problem(command, cwd, whole=None):
             continue
         if parts[0] == "cd" and len(parts) > 1:
             cwd = Path(cwd) / parts[1]
-        if any(pushes_to_main(args, cwd) for args in calls(parts, "git")):
-            return "agents may not push to main"
+        if any(pushes_to_main(args, cwd, branches) for args in calls(parts, "git")):
+            return "agents may not push to main or the default branch"
         if any(Path(target).name in HOOKS for target in run_targets(parts)):
             return "agents may not run the factory's hooks"
         if any(Path(target).name == MERGE_SCRIPT for target in run_targets(parts)):
@@ -172,7 +219,7 @@ def bash_problem(command, cwd, whole=None):
     if re.search(rf">>?\s*[\"']?[^\s\"'|;&]*({PROTECTED}|{SPEC})", command):
         return "agents may not change factory records or config"
     for inner in nested_commands(command):
-        found = bash_problem(inner, cwd, whole)
+        found = bash_problem(inner, cwd, branches, whole)
         if found:
             return found
     return None
@@ -203,10 +250,14 @@ def problem(event):
     if not (root / CONFIG).is_file():
         return None
     tool_input = event.get("tool_input") or {}
-    if event.get("tool_name") in ("Edit", "Write", "NotebookEdit"):
+    tool = event.get("tool_name") or ""
+    if tool.startswith("mcp__"):
+        return mcp_problem(tool, tool_input, guarded(root))
+    if tool in ("Edit", "Write", "NotebookEdit"):
         path = tool_input.get("file_path") or tool_input.get("notebook_path")
         return write_problem(Path(cwd) / path, event.get("agent_type"), root) if path else None
-    return bash_problem(tool_input.get("command", ""), cwd)
+    command = tool_input.get("command")
+    return bash_problem(command, cwd, guarded(root)) if isinstance(command, str) else None
 
 
 if __name__ == "__main__":

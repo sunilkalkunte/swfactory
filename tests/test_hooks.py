@@ -24,6 +24,72 @@ class GuardTest(RepoTest):
         self.assertEqual(done.returncode, 0, f"blocked: {args} {kwargs} {done.stderr}")
 
 
+class McpTools(GuardTest):
+    REPO = {"owner": "o", "repo": "r"}
+
+    def test_merging_and_rule_changes_are_blocked(self):
+        for tool in ("mcp__github__merge_pull_request", "mcp__plugin_github_github__merge_pull_request",
+                     "mcp__x__mergePullRequest", "mcp__x__merge-pull-request", "mcp__gitlab__merge_merge_request",
+                     "mcp__x__enable_pr_auto_merge", "mcp__github__create_repository_ruleset",
+                     "mcp__x__update_branch_protection", "mcp__github__delete_repository"):
+            self.assertBlocked(tool, **self.REPO)
+
+    def test_ordinary_tools_are_allowed(self):
+        for tool in ("mcp__github__create_pull_request", "mcp__gitlab__create_merge_request",
+                     "mcp__gitlab__list_merge_requests", "mcp__github__pull_request_read",
+                     "mcp__github__repository_ruleset_read", "mcp__github__update_pull_request_branch",
+                     "mcp__github__create_branch", "mcp__x__disable_auto_merge", "mcp__github__get_file_contents"):
+            self.assertAllowed(tool, **self.REPO)
+        self.assertAllowed("mcp__github__add_issue_comment", body="merge this into main", **self.REPO)
+        # Not a repository's files or cells.
+        for tool in ("mcp__fs__create_file", "mcp__sheets__merge_cells", "mcp__chat__send_push_notification",
+                     "mcp__git__git_commit"):
+            self.assertAllowed(tool, path="a", repo_name="x")
+
+    def test_writes_to_a_protected_branch_are_blocked(self):
+        for tool in ("mcp__github__create_or_update_file", "mcp__github__push_files", "mcp__github__delete_file"):
+            for branch in ("main", "refs/heads/main", "master", "", None, ["main"]):
+                self.assertBlocked(tool, branch=branch, **self.REPO)
+            self.assertBlocked(tool, **self.REPO)
+            self.assertAllowed(tool, branch="factory/001-x", **self.REPO)
+        self.assertBlocked("mcp__git__git_push", repo_path=".")
+
+    def test_off_without_a_config(self):
+        (self.repo / "factory.config.json").unlink()
+        self.assertAllowed("mcp__github__merge_pull_request", **self.REPO)
+
+
+class DefaultBranch(GuardTest):
+    def blocked(self, branch):
+        return self.run_guard("Bash", command=f"git push origin {branch}").returncode == 2
+
+    def configure(self, value):
+        self.write("factory.config.json", json.dumps({"commands": {"test": "true"}, "default_branch": value}))
+
+    def test_the_one_in_the_config(self):
+        self.configure("trunk")
+        self.assertEqual([self.blocked(b) for b in ("trunk", "main", "factory/001-x")], [True, True, False])
+        self.assertBlocked("Monitor", command="git push origin trunk")
+        self.assertBlocked("Bash", command="bash -c 'git push origin trunk'")
+        self.assertBlocked("mcp__github__push_files", owner="o", repo="r", branch="trunk")
+
+    def test_the_one_the_remote_names(self):
+        self.git("update-ref", "refs/remotes/origin/develop", "HEAD")
+        self.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/develop")
+        self.assertTrue(self.blocked("develop"))
+
+    def test_a_feature_branch_checked_out_is_not_taken_for_it(self):
+        self.git("checkout", "-qb", "feature")
+        self.assertFalse(self.blocked("feature"))
+        self.assertAllowed("Bash", command="git push")
+
+    def test_bad_values_do_not_crash(self):
+        self.configure(["trunk"])
+        self.assertTrue(self.blocked("main"))
+        self.assertAllowed("Bash", command=["git", "push"])
+        self.assertAllowed("Monitor", ws={"url": "wss://example.com"})
+
+
 class Guard(GuardTest):
     def test_push_to_main_and_merges_are_blocked(self):
         for command in ("git push", "git push origin main",

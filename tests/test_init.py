@@ -179,10 +179,11 @@ class Write(InitTest):
             self.assertRefused()
             (self.repo / path).unlink()
 
-    def test_warns_about_an_unguarded_default_branch(self):
+    def test_records_a_default_branch_with_another_name(self):
         self.git("branch", "-m", "main", "trunk")
         warnings = json.loads(self.init("write", ANSWERS).stdout)["warnings"]
-        self.assertIn("not trunk", "\n".join(warnings))
+        self.assertIn("trunk is recorded as the default branch", "\n".join(warnings))
+        self.assertEqual(json.loads((self.repo / "factory.config.json").read_text())["default_branch"], "trunk")
 
 
 class Variables(InitTest):
