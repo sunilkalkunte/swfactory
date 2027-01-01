@@ -1,6 +1,6 @@
 # swfactory
 
-Takes a requirement to a reviewed change. You approve a spec, an agent builds it in its own worktree, separate agents review the commit, and a script decides whether it would merge. A person merges, unless you turn on auto-merge.
+Takes a requirement to a reviewed change. You approve a spec, an agent builds it in its own worktree, separate agents review the commit, and a script decides whether it would merge. A person merges, unless you turn on auto-merge, which is experimental.
 
     /plugin marketplace add sunilkalkunte/swfactory
     /plugin install swfactory@swfactory

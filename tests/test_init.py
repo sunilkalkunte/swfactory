@@ -160,7 +160,7 @@ class Write(InitTest):
             self.assertRefused(answers)
         done = self.init("write", dict(ANSWERS, auto_merge=True, pr=True))
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("auto-merge is on", done.stdout)
+        self.assertIn("auto-merge is experimental and is on", done.stdout)
         self.assertIs(json.loads((self.repo / "factory.config.json").read_text())["auto_merge"], True)
 
     def test_refusals_leave_the_repository_untouched(self):
