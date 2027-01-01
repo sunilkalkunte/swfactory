@@ -280,6 +280,7 @@ These are stand-ins: swfactory sees no deployments or production incidents. With
 2. **Gate:** check scripts, hooks, `gate.py`, CI file, tests, GitHub ruleset.
 3. **Publish v0.1 for friends, level 2:** built-in reviewers, `init` command, quickstart, licence. `init` tells the user to require branches to be up to date in the ruleset on `main`, and warns if it cannot confirm the setting. Test a clean install on a second machine or fresh user account.
    - **3b. Open-source readiness:** see [below](#open-source-readiness-step-3b). Parts 3b.1 to 3b.9 come before anyone is invited and before step 4 part 2; the rest before step 6.
+   - **3c. The boundary:** see [below](#the-boundary-step-3c). It comes before the remaining 3b parts and before a wider release.
 4. **Status and control:** versioned status files, event log and control interface, and the refresh command, as described above. Prove remote control first.
 5. **Add-ons and learning:** reviewer adapters, then use it for 10 features (Crewboard’s first ones), record the numbers and write the adoption guide.
 6. **v1.0:** judge level 3 from the recorded numbers, then have one other person or team try it using only the docs.
@@ -313,7 +314,7 @@ Each part is one pull request.
 
 | Part | What and where | Done when and tested by | Risk | Needs |
 | --- | --- | --- | --- | --- |
-| 3b.10 Guard the default branch | `guard.py`, `init.py` | `main`, `master` and the detected default branch are all blocked; guard tests | High | |
+| 3b.10 Guard the default branch | Moved into 3c.5 | | | |
 | 3b.11 Python 3.9 and macOS | `ci.yml`, `README.md` | 3.9 is stated as the minimum; separate jobs for it and for macOS pass | Medium | 3b.2 |
 | 3b.12 Choose models | `init.py`, `init` skill, `README.md` | `init` asks and explains the effect on usage; a test for each answer | Low | |
 | 3b.13 Code scanning, lint and types | CodeQL, Dependabot, lint and type config | All pass, with no reformatting; scanning is a job of its own | Medium | |
@@ -331,6 +332,52 @@ Each part is one pull request.
 - No DCO sign-off until there are outside contributors. If it is adopted, the builder's commits must sign off too.
 - Claude co-author trailers stay.
 - `GOVERNANCE.md` and `TRADEMARK.md` wait while there is one maintainer.
+
+## The boundary (step 3c)
+
+Agents run with the person's credentials, so the local hooks and records are a safety net. This step adds a boundary an agent cannot cross, and says plainly where there is none. Auto-merge of low-risk changes stays.
+
+### Parts, in order of risk
+
+Each part is one pull request.
+
+| Part | What and where | Done when | Tests | Risk | Needs |
+| --- | --- | --- | --- | --- | --- |
+| 3c.1 Prove the boundary | A throwaway repository; notes only | An agent identity can push a branch and open a pull request, but cannot merge it unreviewed, edit rules or change workflow files, and cannot reach the person's credentials. Also tried: whether low-risk changes can still merge unattended under those rules (not known to be possible) | Each attempted by hand | High | A second account or app |
+| 3c.2 Strict-mode check | `init.py`, a setup guide | Reports the identity in use, whether it is an admin, and the review rules. What it cannot see, including whether the person's credentials are reachable, is "could not check". It warns; it does not refuse | Faked `gh` replies | High | 3c.1 |
+| 3c.3 Auto-merge limits and record | `merge_change.py`, `gate.py`, `status.py`, schemas | Stays opt-in, experimental and `risk: low` only. The diff is still checked whatever the label says. Each attempt records risk, changed lines and a fixed reason when refused. After a merge the person can record "fine", "needed a fix" or "reverted" | One refusal per condition; each record | High | |
+| 3c.4 Approvals in one replaceable module | `record_approval.py`, `common.py`, the module | Records who, the spec hash, the base commit and when. Under strict mode, merge approval is the person's GitHub review of the exact head commit | Forged local file, changed spec, new commit | High | 3c.1 |
+| 3c.5 Guard gaps | `hooks.json`, `guard.py` | MCP tools that push, merge or change rules are blocked by name; the detected default branch is protected as well as `main` and `master` | Guard tests | High | |
+| 3c.6 Isolation | Docs, perhaps setup files | One supported separate account or container for builds and checks. Claude Code's sandbox alone is not enough: its documentation says it is not a security boundary | Reading credentials fails inside it | High | 3c.1 |
+| 3c.7 Claims | `README.md`, `SECURITY.md` | Each control is marked enforced by GitHub, a local safety net, or not enforced. Known limits stay listed until a fix is tested | Each claim matches a test | Medium | Updated by each part |
+
+3c.3 is judged after 10 low-risk changes have merged by themselves; any revert or follow-up fix is looked at first. So far there has been one, a one-line test change, which shows that the path works and nothing about how safe it is.
+
+### Each known bypass
+
+| Bypass | Answer |
+| --- | --- |
+| An MCP tool pushes or merges | Test (3c.5); a tool with an unrecognised name needs the boundary |
+| Scripts, built-up commands, git aliases, direct API calls | Stay past the guard; test that the boundary stops the merge and the rule change |
+| Other branch names | Test (3c.5) |
+| A repository without `factory.config.json` | Stays: the plugin is off there on purpose |
+| Forged `approval.json`, a detached process, the Agent SDK, a renamed `claude` | The local record stays forgeable; test what strict mode stops (3c.4) |
+| Desktop app and IDE extensions not tried | Test by hand |
+| Test link: file access, IPv6, other local programs | Reduced by 3c.6; the rest stated |
+| Auto-merge trusts local records, including verdicts and the builder record | Stays without the boundary, and is stated; 3c.1 looks for a way to close it |
+| An agent edits the ruleset | Test (3c.1) |
+| Untrusted code, and repository text that steers agents | Stays: isolation limits the damage, not the steering |
+
+Reviewer verdicts and the builder record are made in the agent's session, so a person's review is the only control over them that an agent cannot write.
+
+### Decided
+
+- Auto-merge of low-risk changes is kept, without requiring strict mode or a GitHub approval. Until the boundary exists, an agent with the person's credentials could forge the records, or merge directly whether auto-merge is on or not.
+- Strict mode is optional.
+- The agent identity to try first is a second GitHub account for automation, not a GitHub App. The person keeps the owner account, because GitHub does not let a pull request's author approve it.
+- People may be invited after 3b.9, with auto-merge off; a wider release waits for 3c.
+- swfactory's own repository adopts strict mode after 3c.1.
+- Approval checking and recording sit in one replaceable module.
 
 ## Verification
 
