@@ -11,6 +11,7 @@ Exit codes: 0 passed, 1 a check failed, 2 cannot go on.
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -55,6 +56,10 @@ def start(root, feature, anyway=False):
     base = git(root, "rev-parse", "HEAD").strip()
     config = load_config(root, base)  # fails if the config is not committed
     limited_environment(config)  # before anything is made: a variable that is not set stops the build here
+    needed = ("gitleaks", "gh") if config.get("pr") is True else ("gitleaks",)
+    missing = [tool for tool in needed if not shutil.which(tool)]
+    if missing:
+        raise FactoryError(f"nothing was started: install {' and '.join(missing)}, which a build here needs")
     if "env" not in config:
         print(f"Note: {LIMITED}", file=sys.stderr)
     spec = (run / "spec.md").read_text(encoding="utf-8")

@@ -55,7 +55,7 @@ def generate():
     }
     for name, settings in config["agents"].items():
         files[f"agents/{name}.md"] = agent_file(name, settings, config["tiers"])
-    for path in sorted((CORE / "scripts").glob("*.py")) + sorted((ADAPTER / "hooks").glob("*.py")):
+    for path in sorted((CORE / "scripts").glob("*.py")) + sorted((ADAPTER / "hooks").glob("*.py")) + [ADAPTER / "hooks" / "run_hook.sh"]:
         files[f"scripts/{path.name}"] = read(path)
     files["README.md"] = read(ADAPTER / "README.md")
     files["hooks/hooks.json"] = read(ADAPTER / "hooks" / "hooks.json")
@@ -81,11 +81,13 @@ def check_version():
     """An installed copy changes only when the version does, so a released version's files must not change."""
     version = json.loads(read(ADAPTER / "plugin.json"))["version"]
     tag = f"swfactory--v{version}"  # the name `claude plugin tag` gives a release
-    tags = git("tag", "--list", tag)
+    tags = git("tag", "--list", "swfactory--v*", "--sort=-v:refname")
     if tags.returncode:
         print(f"the tags could not be read: {tags.stderr.strip()}")
         return 1
-    if not tags.stdout.strip():
+    releases = tags.stdout.split()
+    print(f"newest release tag: {releases[0] if releases else 'none'}")  # shows that tags were fetched
+    if tag not in releases:
         print(f"{version} is not released yet: there is no tag {tag}")
         return 0
     differs = git("diff", "--quiet", f"refs/tags/{tag}", "--", "plugin").returncode

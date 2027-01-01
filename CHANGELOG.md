@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Without a working `python3`, the plugin now stays out of the way of other projects. In a repository set up with it, the guard still blocks and says why.
+- A build stops before it starts if `gitleaks` is missing, or `gh` where pull requests are on.
+
 ## 0.2.0
 
 If you already use swfactory:

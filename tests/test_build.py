@@ -1,7 +1,9 @@
 import json
+import re
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 
 from helpers import ROOT
 
@@ -16,10 +18,11 @@ class Build(unittest.TestCase):
         for groups in hooks.values():
             for group in groups:
                 for hook in group["hooks"]:
-                    path = hook["args"][0].replace("${CLAUDE_PLUGIN_ROOT}", str(ROOT / "plugin"))
-                    with self.subTest(path=path):
-                        with open(path):
-                            pass
+                    wrapper, script = re.fullmatch(r'sh "(.+)" (\S+)', hook["command"]).groups()
+                    wrapper = Path(wrapper.replace("${CLAUDE_PLUGIN_ROOT}", str(ROOT / "plugin")))
+                    for path in (wrapper, wrapper.parent / script):
+                        with self.subTest(path=path):
+                            self.assertTrue(path.is_file())
 
 
     def test_the_marketplace_points_at_the_built_plugin(self):

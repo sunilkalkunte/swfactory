@@ -10,7 +10,7 @@ Takes a requirement to a reviewed change. You approve a spec, an agent builds it
 - `/swfactory:approve <id>` approves it
 - `/swfactory:build <id>` builds, reviews and reports
 
-Needs Claude Code 2.1.323 or later, `python3`, `git` and `gitleaks`; `gh` for pull requests. It does nothing in a repository without a `factory.config.json`.
+Needs macOS or Linux, Claude Code 2.1.323 or later, `python3` 3.9 or later, `git` and `gitleaks`; `gh` for pull requests. It does nothing in a repository without a `factory.config.json`.
 
 Scripts and hooks keep a status file for each task and an event log under `.factory/`, for a user interface to read.
 
