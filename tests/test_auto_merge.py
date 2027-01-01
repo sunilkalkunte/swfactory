@@ -159,7 +159,18 @@ class Record(MergeTest):
 
     def test_a_high_risk_change_says_so(self):
         self.publish(risk="high")
-        self.assertEqual([e for e in self.merges() if e["result"] == "merged"], [])
+        [merge] = self.merges()
+        self.assertEqual((merge["result"], merge["risk"], merge["reasons"]), ("not merged", "high", ["risk"]))
+
+    def test_a_request_that_does_not_merge_has_its_code(self):
+        for name, answer, code in (("pr", '{"state":"CLOSED","headRefOid":"0","baseRefName":"main"}', "pull_request"),
+                                   ("queued", "", "not_finished")):
+            with self.subTest(code=code):
+                self.forget_the_task()
+                self.says(name, answer)
+                self.publish()
+                self.assertEqual(self.merges()[-1]["reasons"], [code])
+                (self.github / name).unlink()
 
     def test_a_low_label_does_not_cover_a_protected_path(self):
         done = self.publish(path="app/auth/feature.py")
