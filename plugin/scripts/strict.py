@@ -159,7 +159,7 @@ def owners(root, branch, agent):
     if risky:
         return finding("code owners", NO, f"these can be merged without you and should be owned: "
                                           f"{', '.join(risky[:5])}")
-    left = f"can be merged without you: {', '.join(open_)}" if open_ else "every file waits for an owner"
+    left = f"can be merged without you: {', '.join(open_)}" if open_ else "every file has an owner"
     return finding("code owners", OK, left)
 
 
