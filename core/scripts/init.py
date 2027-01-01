@@ -324,7 +324,8 @@ def write(root, answers):
     if answers.get("auto_merge"):
         warnings.append("auto-merge is experimental and is on: a low risk change that passes is merged with "
                         "nobody looking first. It happens only once a ruleset requires a pull request, the checks "
-                        "job and an up-to-date branch")
+                        "job and an up-to-date branch. /swfactory:strict says whether GitHub would stop an agent from "
+                        "merging on its own")
     for name in files:
         ignored = run(root, "git", "check-ignore", "-q", name)
         if ignored and ignored.returncode == 0:
