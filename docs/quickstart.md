@@ -75,6 +75,14 @@ On a public repository, or one whose visibility cannot be checked, the body hold
 
     "pr_details": "full"
 
+## How a merge turned out
+
+`.factory/events.jsonl` logs each attempt to merge: the risk, the lines of production code and, if refused, why. Once you know how a merged change went, type:
+
+    /swfactory:outcome 001-open-count fine
+
+or `fix` if a later change had to correct it, or `reverted`.
+
 ## Environment variables
 
 The checks get only basic variables (such as `PATH`, `HOME`, `TMPDIR`, the locale and the virtual environment's) plus the ones named in `factory.config.json`, so that keys in your shell are not handed to new code. Name what your commands need, without values:

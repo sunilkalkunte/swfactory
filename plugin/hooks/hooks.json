@@ -71,6 +71,12 @@
     ],
     "UserPromptExpansion": [
       {
+        "matcher": "^(swfactory:)?outcome$",
+        "hooks": [
+          { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/run_hook.sh\" record_outcome.py" }
+        ]
+      },
+      {
         "matcher": "^(swfactory:)?approve$",
         "hooks": [
           { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/run_hook.sh\" record_approval.py" }

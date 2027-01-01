@@ -9,7 +9,7 @@ import re
 import sys
 from datetime import datetime, timezone
 
-from common import (CONFIG, approval_problem, fixed_reason, load_config, parse_verdict, read_json, rounds, run_dir, spec_status,
+from common import (CONFIG, approval_problem, fixed_reason, load_config, low_risk, parse_verdict, read_json, rounds, run_dir, spec_status,
                     worktrees, write_json)
 
 VERSION = 1
@@ -101,7 +101,7 @@ def build(root, feature, state=None):
     }
 
 
-def write(root, feature, action, actor, result, commit, state):
+def write(root, feature, action, actor, result, commit, state, reasons):
     run = run_dir(root, feature)
     if not (run / "spec.md").is_file():
         return
@@ -115,15 +115,20 @@ def write(root, feature, action, actor, result, commit, state):
         event = {"version": VERSION, "time": status["updated"], "task": feature, "actor": actor,
                  "model": configured_model(root, run, actor), "commit": commit or status["commit"],
                  "action": action, "result": result}
+        if action == "merge":
+            # "low" only where the merge rule reads it as low.
+            low = low_risk((run / "spec.md").read_text(encoding="utf-8"))
+            event.update(risk="low" if low else "high" if status["risk"] == "high" else None,
+                         changed_lines=status["changed_lines"], reasons=list(reasons))
         # Reviewers finish together, so the file is rebuilt and both are written while the lock is held.
         write_json(run / "status.json", status)
         with open(run.parent / "events.jsonl", "a", encoding="utf-8") as log:
             log.write(json.dumps(event) + "\n")
 
 
-def record(root, feature, action, actor, result="", commit=None, state=None):
+def record(root, feature, action, actor, result="", commit=None, state=None, reasons=()):
     """Add an event and rewrite the task's status. It reports its own failures and never raises."""
     try:
-        write(root, feature, action, actor, result, commit, state)
+        write(root, feature, action, actor, result, commit, state, reasons)
     except Exception as error:
         print(f"swfactory could not update the status of {feature}: {type(error).__name__}", file=sys.stderr)

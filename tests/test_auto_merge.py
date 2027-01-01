@@ -1,9 +1,13 @@
 import json
 import shutil
+import subprocess
+import sys
 import unittest
 
-from helpers import SPEC, RepoTest
+from helpers import ROOT, SPEC, RepoTest
 from test_status import EVENT, STATUS, problems
+
+SCRIPTS = ROOT / "plugin" / "scripts"
 
 # A GitHub that keeps its answers in files beside the log, and merges by squashing the branch into a bare origin.
 GH = r'''#!/bin/sh
@@ -25,11 +29,13 @@ case "$*" in
   "pr merge"*)
     test -f "$GH_DIR/refuse" && exit 1
     test -f "$GH_DIR/queued" && exit 0
+    test -f "$GH_DIR/token" && { echo "https://x:$(cat "$GH_DIR/token")@github.com failed" >&2; exit 1; }
     tree=$(git rev-parse "HEAD^{tree}")
     test -f "$GH_DIR/othertree" && tree=$(git rev-parse "$(base)^{tree}")
     new=$(git commit-tree "$tree" -p "$(base)" -m squash)
     git push -q origin "$new:refs/heads/main"
-    touch "$GH_DIR/merged";;
+    touch "$GH_DIR/merged"
+    test -f "$GH_DIR/lies" && exit 1;;
   "api "*check-runs) answer checks '{"check_runs":[{"name":"checks","status":"completed","conclusion":"success","app":{"slug":"github-actions"}}]}';;
   "api "*git/ref/heads/*) answer ref "{\"object\":{\"sha\":\"$(base)\"}}";;
   "api "*rules/branches/*) answer rules '[{"type":"pull_request"},{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":true,"required_status_checks":[{"context":"checks"}]}}]';;
@@ -107,6 +113,104 @@ class Merges(MergeTest):
         done = self.script("preview.py", "001-x")
         self.assertEqual(done.returncode, 1)
         self.assertIn("could not be confirmed", done.stderr)
+
+
+class Record(MergeTest):
+    """What is logged about each attempt, and how a merge turned out."""
+
+    def merges(self):
+        lines = (self.run_dir.parent / "events.jsonl").read_text().splitlines()
+        events = [json.loads(line) for line in lines]
+        for event in events:
+            self.assertEqual(problems(event, EVENT), [])
+        return [e for e in events if e["action"] in ("merge", "outcome")]
+
+    def outcome(self, args, ancestors=("claude",)):
+        event = {"cwd": str(self.repo), "command_source": "plugin", "command_args": args}
+        code = (f"import json,sys; sys.path.insert(0, {str(SCRIPTS)!r}); import record_outcome as r\n"
+                f"try: r.record(json.load(sys.stdin), lambda: {list(ancestors)!r})\n"
+                "except r.Refused as e: sys.exit(str(e))")
+        return subprocess.run([sys.executable, "-c", code], env=self.env, input=json.dumps(event),
+                              capture_output=True, text=True)
+
+    def test_a_merge_says_what_it_was(self):
+        self.publish()
+        [merge] = self.merges()
+        self.assertEqual((merge["result"], merge["risk"], merge["changed_lines"], merge["reasons"]),
+                         ("merged", "low", 1, []))
+        self.assertEqual(json.loads((self.run_dir / "run.json").read_text())["merged"]["by"], "auto")
+
+    def test_each_refusal_has_its_code(self):
+        for name, answer, code in (("checks", '{"check_runs":[]}', "ci"), ("rules", "[]", "ruleset"),
+                                   ("ref", '{"object":{"sha":"0"}}', "base_moved"), ("pr", "{}", "could_not_check")):
+            with self.subTest(code=code):
+                self.forget_the_task()
+                self.says(name, answer)
+                self.publish()
+                self.assertEqual(self.merges()[-1]["reasons"], [code])
+                (self.github / name).unlink()
+
+    def forget_the_task(self):
+        if self.tree.exists():
+            self.git("worktree", "remove", "--force", str(self.tree))
+            self.git("branch", "-qD", "factory/001-x")
+            self.git("push", "-q", "origin", "--delete", "factory/001-x")
+            shutil.rmtree(self.run_dir)
+
+    def test_a_high_risk_change_says_so(self):
+        self.publish(risk="high")
+        [merge] = self.merges()
+        self.assertEqual((merge["result"], merge["risk"], merge["reasons"]), ("not merged", "high", ["risk"]))
+
+    def test_a_request_that_does_not_merge_has_its_code(self):
+        for name, answer, code in (("pr", '{"state":"CLOSED","headRefOid":"0","baseRefName":"main"}', "pull_request"),
+                                   ("queued", "", "not_finished")):
+            with self.subTest(code=code):
+                self.forget_the_task()
+                self.says(name, answer)
+                self.publish()
+                self.assertEqual(self.merges()[-1]["reasons"], [code])
+                (self.github / name).unlink()
+
+    def test_a_low_label_does_not_cover_a_protected_path(self):
+        done = self.publish(path="app/auth/feature.py")
+        self.assertIn("A person merges it", done.stdout)
+        self.assertFalse((self.github / "merged").exists())
+
+    def test_an_error_with_a_token_is_not_logged(self):
+        self.says("token", "ghs_PLANTED")
+        done = self.publish()
+        self.assertIn("could not check or merge", done.stdout)
+        self.assertEqual(self.merges()[-1]["reasons"], ["could_not_check"])
+        for name in (self.run_dir / "status.json", self.run_dir.parent / "events.jsonl"):
+            self.assertNotIn("PLANTED", name.read_text())
+
+    def test_a_merge_reported_as_failed_is_still_swfactorys(self):
+        self.says("lies", "")
+        self.assertIn("with the same files", self.publish().stdout)
+        self.assertEqual(self.merges()[-1]["result"], "merged")
+
+    def test_an_outcome_is_recorded_and_can_be_replaced(self):
+        self.publish()
+        self.assertIn("no outcome recorded: 001-x", self.script("sync.py").stdout)
+        for said in ("fine", "reverted"):
+            done = self.outcome(f"001-x {said}")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(json.loads((self.run_dir / "run.json").read_text())["outcome"]["result"], said)
+        self.assertEqual([e["result"] for e in self.merges() if e["action"] == "outcome"], ["fine", "reverted"])
+        self.assertEqual(self.state(), "merged")
+        self.assertNotIn("no outcome recorded", self.script("sync.py").stdout)
+
+    def test_an_outcome_is_refused(self):
+        self.publish(risk="high")
+        self.assertIn("not recorded as merged", self.outcome("001-x fine").stderr)
+        self.assertIn("one of", self.outcome("001-x great").stderr)
+        self.assertIn("one of", self.outcome("001-x").stderr)
+
+    def test_an_agent_started_session_cannot_record_one(self):
+        self.publish()
+        self.assertIn("another claude", self.outcome("001-x fine", ("claude", "zsh", "claude")).stderr)
+        self.assertNotIn("outcome", json.loads((self.run_dir / "run.json").read_text()))
 
 
 class BeforeTheBuild(MergeTest):
@@ -237,7 +341,7 @@ class HandMerges(MergeTest):
         self.assertIn("001-x: recorded as merged", self.script("sync.py").stdout)
         self.assertIn("Nothing new", self.script("sync.py").stdout)
         self.assertEqual(self.state(), "merged")
-        self.assertEqual(self.merged(), {"sha": self.sha, "commit": self.commit, "identical": True})
+        self.assertEqual(self.merged(), {"sha": self.sha, "commit": self.commit, "identical": True, "by": "person"})
         self.assertEqual(self.merges()[-1], ("person", "merged"))
         self.assertEqual(self.merges().count(("person", "merged")), 1)
         self.assertEqual(self.git("rev-parse", "main"), main)  # no branch is moved

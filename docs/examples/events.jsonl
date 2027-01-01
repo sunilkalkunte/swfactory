@@ -11,3 +11,5 @@
 {"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "code", "model": "sonnet", "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "verdict", "result": "pass"}
 {"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "approver", "model": "opus", "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "verdict", "result": "pass"}
 {"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "gate", "model": null, "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "gate", "result": "would merge"}
+{"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "publish", "model": null, "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "merge", "result": "not merged", "risk": "high", "changed_lines": 12, "reasons": ["risk"]}
+{"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "person", "model": null, "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "outcome", "result": "fine"}
