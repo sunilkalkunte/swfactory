@@ -18,6 +18,8 @@ Start with the [quickstart](docs/quickstart.md). A user interface can follow a t
 
 Auto-merge has had little use on real repositories, and its rules may change.
 
+Each attempt is logged with its risk, size and, if refused, why. When you know how a merged change went, type `/swfactory:outcome <id> fine`, `fix` or `reverted`, so that there is something to judge auto-merge by.
+
 Off unless `factory.config.json` says `"auto_merge": true` and `"pr": true`. The pull request is then squash merged when all of these hold, checked again at that moment:
 
 - the approved spec says `risk: low`;
@@ -60,7 +62,7 @@ Do not run it in bypass permissions mode. Its scripts and hooks run with your pe
 
 ## Status
 
-Version 0.2, built-in reviewers only ([changelog](CHANGELOG.md)). Commands and checks are detected for Python and Node; other stacks work if you give the commands and edit the CI file. It has been run on macOS. Windows is not supported.
+Version 0.3, built-in reviewers only ([changelog](CHANGELOG.md)). Commands and checks are detected for Python and Node; other stacks work if you give the commands and edit the CI file. It has been run on macOS. Windows is not supported.
 
 On real GitHub, the generated CI file has been run for Python and npm projects, not for pnpm or yarn. Pull requests from builds, the `needs-human` label, one auto-merge and the record of merges made by hand have been run with a Python repository.
 

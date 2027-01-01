@@ -36,7 +36,7 @@ A person's own session is refused if it was started from inside Claude Code.
 
 ## Auto-merge (experimental)
 
-With `"auto_merge": true`, `publish.py` can merge without anyone looking. The build session runs `publish.py`, so an agent can cause a merge of anything whose records say it passed. The conditions are checked again at the moment of merge, but the verdicts, the builder record and your approval are local files that a script can write. The guard blocks running the merge script directly; it has the same limits as the rest of the guard. Leave auto-merge off where a bad merge matters more than the time it saves.
+With `"auto_merge": true`, `publish.py` can merge without anyone looking. The build session runs `publish.py`, so an agent can cause a merge of anything whose records say it passed. The conditions are checked again at the moment of merge, but the verdicts, the builder record and your approval are local files that a script can write. The guard blocks running the merge script directly; it has the same limits as the rest of the guard. Leave auto-merge off where a bad merge matters more than the time it saves. The log of merges and their outcomes is as easy to forge as the other local records: it helps you judge auto-merge, and proves nothing.
 
 ## The boundary on GitHub
 

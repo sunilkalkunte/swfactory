@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Each attempt to auto-merge is logged with its risk, size and why it was refused.
+- `/swfactory:outcome <id> fine|fix|reverted` records how a merged change turned out.
+- A merge that GitHub made but reported as failed is now recorded as swfactory's.
+
+If you read `events.jsonl`: `merge` events have new fields, and there is a new action, `outcome`.
+
 ## 0.2.1
 
 - Without a working `python3`, the plugin now stays out of the way of other projects. In a repository set up with it, the guard still blocks and says why.

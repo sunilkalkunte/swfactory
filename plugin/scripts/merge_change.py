@@ -32,34 +32,37 @@ def opted_in(root, base):
 
 
 def refusals(root, feature, state, sha):
-    """Every reason not to merge this commit. Empty only if all the conditions hold."""
+    """(code, reason) for everything against merging this commit. Empty only if all the conditions hold.
+
+    Only the codes are logged: a reason can carry an error's text, and that can hold a token.
+    """
     run = run_dir(root, feature)
     worktree = run / "worktree"
     base, branch = state["base"], state["base_branch"]
     result = evaluate(root, feature)
     found = []
     if not opted_in(root, base):
-        found.append('the config at the base commit does not say "auto_merge": true and "pr": true')
+        found.append(("not_opted_in", 'the config at the base commit does not say "auto_merge": true and "pr": true'))
     if result["sha"] != sha or result["result"] != "would merge":
-        found.append("the gate does not say would merge for this commit")
+        found.append(("gate", "the gate does not say would merge for this commit"))
     spec = (run / "spec.md").read_text(encoding="utf-8")
     if not low_risk(spec):
-        found.append("the spec does not say risk: low")
+        found.append(("risk", "the spec does not say risk: low"))
 
     runs = json.loads(gh(worktree, "api", f"repos/{{owner}}/{{repo}}/commits/{sha}/check-runs"))["check_runs"]
     checks = [r for r in runs if r["name"] == "checks" and r["app"]["slug"] == "github-actions"]
     if not checks or any(r["status"] != "completed" or r["conclusion"] != "success" for r in checks):
-        found.append("the checks job has not passed on this commit")
+        found.append(("ci", "the checks job has not passed on this commit"))
     pr = json.loads(gh(worktree, "pr", "view", f"factory/{feature}", "--json", "state,headRefOid,baseRefName"))
     if (pr["state"], pr["headRefOid"], pr["baseRefName"]) != ("OPEN", sha, branch):
-        found.append("the pull request is not open at this commit")
+        found.append(("pull_request", "the pull request is not open at this commit"))
     head = json.loads(gh(worktree, "api", f"repos/{{owner}}/{{repo}}/git/ref/heads/{branch}"))["object"]["sha"]
     if head != base:
-        found.append(f"{branch} on GitHub is not where the build started; push or update {branch}")
+        found.append(("base_moved", f"{branch} on GitHub is not where the build started; push or update {branch}"))
     rules = ruleset(root, branch)
     if rules["state"] != "protected" or rules["up_to_date"] != "required":
-        found.append(f"no ruleset is confirmed to require a pull request, the checks job and an up-to-date "
-                     f"{branch}")
+        found.append(("ruleset", f"no ruleset is confirmed to require a pull request, the checks job and an "
+                                 f"up-to-date {branch}"))
     return found
 
 
@@ -80,7 +83,7 @@ def update_local(root, branch, commit):
 def after_merge(root, feature, state, sha):
     """What was merged, and whether it is what was reviewed. A failure here does not undo the merge."""
     run = run_dir(root, feature)
-    merged = {"sha": sha, "commit": None, "identical": False}
+    merged = {"sha": sha, "commit": None, "identical": False, "by": "auto"}
     write_json(run / "run.json", dict(state, merged=merged))
     branch = state["base_branch"]
     try:
@@ -103,15 +106,20 @@ def merge(root, feature, sha):
     try:
         found = refusals(root, feature, state, sha)
         if not found:
-            gh(run / "worktree", "pr", "merge", f"factory/{feature}", "--squash", "--match-head-commit", sha)
+            failed = None
+            try:
+                gh(run / "worktree", "pr", "merge", f"factory/{feature}", "--squash", "--match-head-commit", sha)
+            except FactoryError as error:
+                failed = error  # GitHub can merge and still report a failure, so ask what it holds
             done = json.loads(gh(run / "worktree", "pr", "view", f"factory/{feature}", "--json", "state"))
             if done["state"] != "MERGED":
-                found = ["GitHub accepted the request but has not merged the pull request"]
+                found = [("could_not_check", f"could not check or merge: {failed}") if failed else
+                         ("not_finished", "GitHub accepted the request but has not merged the pull request")]
     except (FactoryError, ValueError, KeyError, TypeError, OSError) as error:
-        found = [f"could not check or merge: {error}"]
+        found = [("could_not_check", f"could not check or merge: {error}")]
     if found:
-        record(root, feature, "merge", "publish", "not merged", sha)
-        return False, "Not merged automatically; a person merges it:\n" + "\n".join(f"- {r}" for r in found)
+        record(root, feature, "merge", "publish", "not merged", sha, reasons=[code for code, _ in found])
+        return False, "Not merged automatically; a person merges it:\n" + "\n".join(f"- {r}" for _, r in found)
     message = after_merge(root, feature, state, sha)
     record(root, feature, "merge", "publish", "merged", sha)
     return True, message

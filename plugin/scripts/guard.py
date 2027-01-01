@@ -28,11 +28,12 @@ INTERPRETER = re.compile(r"python[\d.]*|node|source|sh|bash|zsh|dash")
 INLINE_CODE = re.compile(r"\b(python[\d.]*|node)\b[^\n]*(\s-[ce]\b|<<)")
 UNMARKS = re.compile(r"(\bunset\b|\s-u)\s+CLAUDE(CODE|_CODE_SESSION_ID)\b|\bCLAUDE(CODE|_CODE_SESSION_ID)=")
 # Run by Claude Code itself. An agent running one could make up an approval or a verdict.
-HOOKS = {"record_approval.py", "save_verdict.py", "note_spec.py", "note_activity.py", "run_hook.sh"}
-HOOK_IMPORTS = re.compile(r"\b(record_approval|save_verdict|note_spec|note_activity)\b")
+HOOKS = {"record_approval.py", "save_verdict.py", "note_spec.py", "note_activity.py", "record_outcome.py",
+         "run_hook.sh"}
+HOOK_IMPORTS = re.compile(r"\b(record_approval|save_verdict|note_spec|note_activity|record_outcome)\b")
 # Merges a pull request. Only publish.py calls it, after checking every condition.
 MERGE_SCRIPT = "merge_change.py"
-APPROVE = re.compile(r"(?<![\w.-])/(swfactory:)?approve(?![\w/.-])")
+APPROVE = re.compile(r"(?<![\w.-])/(swfactory:)?(approve|outcome)(?![\w/.-])")
 # Words that may come before the program that a command really starts.
 WRAPPERS = {"env", "nohup", "time", "exec", "command", "setsid", "timeout", "nice", "stdbuf", "xargs",
             "do", "then", "else", "!"}
@@ -155,7 +156,7 @@ def bash_problem(command, cwd, whole=None):
         if any(Path(target).name == MERGE_SCRIPT for target in run_targets(parts)):
             return "agents may not merge"
         if starts_claude(parts) and APPROVE.search(whole):
-            return "agents may not approve specs"
+            return "agents may not approve specs or record outcomes"
         if merges_in_a_script(parts, cwd):
             return "agents may not merge"
         if any(Path(part).name in ("curl", "wget") for part in parts) and MERGES.search(segment):

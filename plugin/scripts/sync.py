@@ -52,9 +52,22 @@ def refresh_task(root, run, state, sha):
     commit = reviewed[0]["mergeCommit"]["oid"]
     fetch(root, state["base_branch"])
     identical = tree(root, commit) == tree(root, sha)
-    write_json(run / "run.json", dict(state, merged={"sha": sha, "commit": commit, "identical": identical}))
+    write_json(run / "run.json", dict(state, merged={"sha": sha, "commit": commit, "identical": identical, "by": "person"}))
     record(root, feature, "merge", "person", "merged", sha)
     return f"{feature}: recorded as merged"
+
+
+def unjudged(root):
+    """Tasks swfactory merged that nobody has said anything about since."""
+    found = []
+    for run in sorted((root / ".factory").glob("*")):
+        state = read_json(run / "run.json")
+        if isinstance(state, dict) and (state.get("merged") or {}).get("by") == "auto" and not state.get("outcome"):
+            found.append(run.name)
+    if not found:
+        return []
+    return [f"Merged by swfactory with no outcome recorded: {', '.join(found)}. When you know how each went, "
+            "type /swfactory:outcome <id> fine, fix or reverted"]
 
 
 def refresh(root):
@@ -63,7 +76,7 @@ def refresh(root):
     A task with no recorded pull request may belong to a repository that is not on GitHub at all, so failing
     to ask about it says nothing.
     """
-    lines = []
+    lines = unjudged(root)
     for run in sorted((root / ".factory").glob("*")):
         state = read_json(run / "run.json")
         if not isinstance(state, dict) or state.get("merged"):
