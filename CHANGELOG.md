@@ -1,0 +1,21 @@
+# Changelog
+
+## 0.2.0
+
+If you already use swfactory:
+
+- **Checks see fewer environment variables.** They get only basic ones and those named in `"env"` in `factory.config.json`. See [environment variables](docs/quickstart.md#environment-variables).
+- **Pull requests on public repositories say less.** The spec and the reviewers' text are left out. `"pr_details": "full"` puts them back.
+- **`init` does not change a CI file it wrote before.** The fixes to the generated file are not in yours: copy them from `plugin/templates/factory-ci.yml`.
+
+Also new:
+
+- All reviewers run before anyone is asked to test, and a preview command gives a link to the reviewed commit.
+- Auto-merge, off by default and experimental.
+- Merges you make by hand are recorded.
+- The repository's `.venv` is used, and an editable install is imported from the worktree.
+- The generated CI installs what the repository declares, and its actions and gitleaks are pinned.
+
+## 0.1.0
+
+The first version. It was never tagged or released.

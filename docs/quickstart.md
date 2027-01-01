@@ -113,13 +113,12 @@ The committed `.claude/settings.json` turns the plugin on but does not download 
 
 ## Updating
 
-While the version number stays the same, `claude plugin update` fetches nothing. Reinstall instead:
+Each release has a new version, listed in the [changelog](../CHANGELOG.md). Auto-update is off unless you turn it on under Marketplaces in `/plugin`. To update, refresh the marketplace first, or the new version may not be seen:
 
-    claude plugin uninstall swfactory@swfactory
     claude plugin marketplace update swfactory
-    claude plugin install swfactory@swfactory
+    claude plugin update swfactory@swfactory
 
-In a repository that has it installed with project scope, also run the first and last of these there with `--scope project`, or the old copy stays.
+In a repository that has it installed with project scope, run the second there too with `--scope project`, or the old copy stays. Then restart Claude Code.
 
 ## Removing
 

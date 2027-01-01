@@ -147,6 +147,13 @@ class Write(InitTest):
         self.assertEqual(settings["extraKnownMarketplaces"]["swfactory"]["source"]["repo"],
                          "sunilkalkunte/swfactory")
 
+    def test_teammates_are_not_pinned_to_a_release(self):
+        self.assertEqual(self.init("write", ANSWERS).returncode, 0)
+        settings = json.loads((self.repo / ".claude" / "settings.json").read_text())
+        self.assertEqual(settings["extraKnownMarketplaces"]["swfactory"],
+                         {"source": {"source": "github", "repo": "sunilkalkunte/swfactory"}})
+        self.assertIs(settings["enabledPlugins"]["swfactory@swfactory"], True)
+
     def test_the_preview_command_is_optional_and_needs_a_port(self):
         for preview in ("python -m app", 8000, ""):
             self.assertRefused(dict(ANSWERS, preview=preview))
