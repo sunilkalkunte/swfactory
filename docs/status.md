@@ -7,7 +7,7 @@ For a user interface to read. swfactory's scripts and hooks write them; the gate
 | `.factory/<id>/status.json` | Where one task stands now. Replaced in one step, so a reader never sees half a file | [status.schema.json](../core/status.schema.json) |
 | `.factory/events.jsonl` | One line for each thing that happened, for all tasks. Only added to | [event.schema.json](../core/event.schema.json) |
 
-Both carry a `version`, now `1`. It changes if a field changes meaning or goes; refuse a version you do not know.
+Both carry a `version`, now `2`. It changes if a field or a fixed value is added, changes meaning or goes; refuse a version you do not know. `events.jsonl` is only added to, so it keeps its version 1 lines, and a task's `status.json` stays version 1 until something is next recorded for it. Read both.
 
 ## What each agent is doing
 
@@ -25,18 +25,37 @@ Both carry a `version`, now `1`. It changes if a field changes meaning or goes; 
 
 | State | Meaning | Example |
 | --- | --- | --- |
+| `drafting` | The spec is being written | [example](examples/status/drafting.json) |
+| `needs_answers` | The spec writer asked questions, or proposed splitting the feature | [example](examples/status/needs_answers.json) |
 | `awaiting_approval` | The spec is written and no valid approval exists | [example](examples/status/awaiting_approval.json) |
 | `approved` | A person approved the spec; the build has not started | [example](examples/status/approved.json) |
 | `building` | The worktree exists and no commit has been checked | [example](examples/status/building.json) |
 | `checking` | The checks are running | [example](examples/status/checking.json) |
 | `checks_failed` | The last checked commit failed a check | [example](examples/status/checks_failed.json) |
 | `reviewing` | The checks passed; the gate has not decided | [example](examples/status/reviewing.json) |
+| `approving` | The approver is checking each criterion | [example](examples/status/approving.json) |
 | `waiting_for_ci` | The pull request is open and CI is running | [example](examples/status/waiting_for_ci.json) |
 | `would_merge` | The gate says it would merge. A person merges it, or auto-merge tries to | [example](examples/status/would_merge.json) |
 | `needs_human` | A person must decide; `reasons` says why | [example](examples/status/needs_human.json) |
 | `merged` | The pull request was merged, by auto-merge or by a person. For a person's merge, `run.json` keeps who approved that commit on GitHub, when it could be read | [example](examples/status/merged.json) |
+| `stopped` | The task was closed and will not be built | [example](examples/status/stopped.json) |
+
+`drafting`, `needs_answers`, `approving` and `stopped` are in the format but nothing sets them yet.
 
 An [example event log](examples/events.jsonl) is also given.
+
+## Fields added in version 2
+
+| Field | Meaning |
+| --- | --- |
+| `title` | The first heading of the spec, or null |
+| `state_since` | When `state` last changed. For a version 1 file rewritten in the same state, its last write, which is approximate |
+| `max_rounds` | The round limit that applies |
+| `stopped_at` | Where a waiting or stopped task got to. Nothing sets it yet |
+| `reason_codes` | Fixed codes from [the schema](../core/status.schema.json). With `needs_human`, `unrecorded` where no code was saved, which for now is always |
+| `failure` | An agent failure or rate limit. Nothing sets it yet |
+| `outcome` | What a person said of a merged change, and when |
+| `merge_refusal` | Why the last auto-merge was refused. Nothing sets it yet |
 
 ## What to expect
 

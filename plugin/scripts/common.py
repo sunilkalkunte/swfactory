@@ -215,6 +215,17 @@ def load_config(root, base):
     return json.loads(git(root, "show", f"{base}:{CONFIG}"))
 
 
+def max_rounds(config):
+    return min(config.get("limits", {}).get("max_rounds", MAX_ROUNDS), MAX_ROUNDS)
+
+
+def spec_title(text):
+    """The first # heading after the frontmatter, or None."""
+    body = text.split("\n---", 1)[-1] if text.startswith("---\n") else text
+    found = re.search(r"^# +(\S.*)$", body, re.MULTILINE)
+    return found.group(1).strip()[:200] if found else None
+
+
 def spec_status(text):
     found = re.search(r"^status:\s*(\S+)\s*$", text, re.MULTILINE)
     return found.group(1) if found else ""

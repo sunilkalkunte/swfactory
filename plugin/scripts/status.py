@@ -8,10 +8,10 @@ import sys
 from datetime import datetime, timezone
 
 from approvals import approval_problem
-from common import (CONFIG, fixed_reason, load_config, spec_risk, parse_verdict, read_json, rounds, run_dir, spec_status,
-                    worktrees, write_json)
+from common import (CONFIG, fixed_reason, load_config, max_rounds, parse_verdict, read_json, rounds, run_dir,
+                    spec_risk, spec_status, spec_title, worktrees, write_json)
 
-VERSION = 1
+VERSION = 2
 # The tier each agent runs at, as in the build and new skills.
 TIERS = {"spec-writer": "standard", "builder": "strong", "security": "strong", "code": "standard",
          "ux": "standard", "approver": "strong"}
@@ -35,12 +35,19 @@ def configured_model(root, run, actor):
     tier = TIERS.get(actor)
     if not tier:
         return None
-    state = read_json(run / "run.json")
     try:
-        config = load_config(root, state["base"]) if state else read_json(root / CONFIG)
-        return config["models"][tier]
+        return config_of(root, read_json(run / "run.json"))["models"][tier]
     except Exception:
         return None
+
+
+def config_of(root, state):
+    """The config as the build reads it: at its base commit, or in the repository before it starts. {} if neither."""
+    try:
+        config = load_config(root, state["base"]) if state else read_json(root / CONFIG)
+    except Exception:
+        return {}
+    return config if isinstance(config, dict) else {}
 
 
 def current_commit(root, run):
@@ -56,7 +63,9 @@ def current_commit(root, run):
 def build(root, feature, state=None):
     """The status as the task's records show it. state names a moment that they cannot show."""
     run = run_dir(root, feature)
-    spec = (run / "spec.md").read_text(encoding="utf-8")
+    # A task whose spec is not written yet has only phase.json, which says where it is.
+    spec = (run / "spec.md").read_text(encoding="utf-8") if (run / "spec.md").is_file() else ""
+    phase = read_json(run / "phase.json") or {}
     started = read_json(run / "run.json")
     done = rounds(run)
     number, folder, checks = done[-1] if done else (0, None, None)
@@ -78,7 +87,9 @@ def build(root, feature, state=None):
                                   "advisory": severities.count("advisory")}
 
     if state is None:
-        if started and started.get("merged"):
+        if not spec:
+            state = phase["state"]
+        elif started and started.get("merged"):
             state = "merged"
         elif not started:
             approved = spec_status(spec) == "approved" and approval_problem(root, feature) is None
@@ -90,27 +101,41 @@ def build(root, feature, state=None):
         else:
             state = "reviewing" if checks["passed"] else "checks_failed"
 
+    merged = (started or {}).get("merged")
+    outcome = (started or {}).get("outcome")
+    # A result saved before reasons had codes has none.
+    codes = (result.get("codes") if result else None) or ["unrecorded"]
+    updated = now()
     return {
         "version": VERSION,
         "id": feature,
+        "title": spec_title(spec),
         "state": state,
+        "state_since": updated,
         "risk": spec_risk(spec),
         "round": number,
+        "max_rounds": max_rounds(config_of(root, started)),
         "branch": f"factory/{feature}" if started else None,
         "commit": commit,
         "checks": [{"name": r["name"], "exit_code": r["exit_code"]} for r in current["results"]] if current else [],
         "verdicts": verdicts,
         "changed_lines": current.get("changed_lines") if current else None,
         "reasons": [fixed_reason(reason) for reason in result["reasons"]] if result else [],
+        "stopped_at": None,
+        "reason_codes": list(dict.fromkeys(codes)) if state == "needs_human" else [],
+        "failure": None,
+        "outcome": {"result": outcome["result"], "at": outcome["at"]} if merged and outcome else None,
+        "merge_refusal": [],
         "ci": result.get("ci") if result else None,
         "pr": started.get("pr") if started else None,
-        "updated": now(),
+        "updated": updated,
     }
 
 
 def write(root, feature, action, actor, result, commit, state, reasons, merged_at):
     run = run_dir(root, feature)
-    if not (run / "spec.md").is_file():
+    # Not any folder: the gate makes one for whatever id it is given.
+    if not ((run / "spec.md").is_file() or (run / "phase.json").is_file()):
         return
     with open(run.parent / ".lock", "a") as lock:
         try:
@@ -119,6 +144,10 @@ def write(root, feature, action, actor, result, commit, state, reasons, merged_a
         except ImportError:
             pass
         status = build(root, feature, state)
+        before = read_json(run / "status.json")
+        if isinstance(before, dict) and before.get("state") == status["state"]:
+            # A version 1 file has no state_since, and its last write is the nearest there is.
+            status["state_since"] = before.get("state_since") or before.get("updated") or status["updated"]
         event = {"version": VERSION, "time": status["updated"], "task": feature, "actor": actor,
                  "model": configured_model(root, run, actor), "commit": commit or status["commit"],
                  "action": action, "result": result}

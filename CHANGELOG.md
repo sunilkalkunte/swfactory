@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0
+
+- `status.json` and events are version 2. A reader of version 1 must be updated first: there are new states, fields, actions and reason codes.
+- `status.json` adds `title`, `state_since`, `max_rounds`, `stopped_at`, `reason_codes`, `failure`, `outcome` and `merge_refusal`.
+
 ## 0.7.1
 
 - The saved diff is exactly what git writes. A lone carriage return was turned into a newline.

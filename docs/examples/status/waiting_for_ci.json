@@ -1,9 +1,12 @@
 {
-  "version": 1,
+  "version": 2,
   "id": "001-x",
+  "title": "X",
   "state": "waiting_for_ci",
+  "state_since": "2026-01-15T10:00:00+00:00",
   "risk": "low",
   "round": 2,
+  "max_rounds": 3,
   "branch": "factory/001-x",
   "commit": "cccccccccccccccccccccccccccccccccccccccc",
   "checks": [
@@ -35,6 +38,11 @@
   },
   "changed_lines": 1,
   "reasons": [],
+  "stopped_at": null,
+  "reason_codes": [],
+  "failure": null,
+  "outcome": null,
+  "merge_refusal": [],
   "ci": "not checked",
   "pr": "https://github.com/example/repo/pull/1",
   "updated": "2026-01-15T10:00:00+00:00"

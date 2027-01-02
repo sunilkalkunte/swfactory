@@ -1,15 +1,22 @@
-{"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "spec-writer", "model": "sonnet", "commit": null, "action": "spec_written", "result": ""}
-{"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "person", "model": null, "commit": null, "action": "approval", "result": "recorded"}
-{"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "session", "model": null, "commit": null, "action": "spec_written", "result": ""}
-{"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "checks", "model": null, "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "action": "build_started", "result": ""}
-{"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "checks", "model": null, "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "action": "checks_started", "result": ""}
-{"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "checks", "model": null, "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "action": "checks_finished", "result": "failed"}
-{"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "checks", "model": null, "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "checks_started", "result": ""}
-{"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "checks", "model": null, "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "checks_finished", "result": "passed"}
-{"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "code", "model": "sonnet", "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "verdict", "result": "pass"}
-{"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "security", "model": "opus", "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "verdict", "result": "pass"}
-{"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "code", "model": "sonnet", "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "verdict", "result": "pass"}
-{"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "approver", "model": "opus", "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "verdict", "result": "pass"}
-{"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "gate", "model": null, "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "gate", "result": "would merge"}
-{"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "publish", "model": null, "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "merge", "result": "not merged", "risk": "high", "changed_lines": 12, "reasons": ["risk"]}
-{"version": 1, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "person", "model": null, "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "outcome", "result": "fine"}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "session", "model": null, "commit": null, "action": "draft_started", "result": ""}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "session", "model": null, "commit": null, "action": "answers_needed", "result": "questions"}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "spec-writer", "model": "sonnet", "commit": null, "action": "spec_written", "result": ""}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "person", "model": null, "commit": null, "action": "approval", "result": "recorded"}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "session", "model": null, "commit": null, "action": "spec_written", "result": ""}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "checks", "model": null, "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "action": "build_started", "result": ""}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "checks", "model": null, "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "action": "checks_started", "result": ""}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "checks", "model": null, "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "action": "checks_finished", "result": "failed"}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "checks", "model": null, "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "checks_started", "result": ""}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "checks", "model": null, "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "checks_finished", "result": "passed"}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "code", "model": "sonnet", "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "verdict", "result": "pass"}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "security", "model": "opus", "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "verdict", "result": "pass"}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "code", "model": "sonnet", "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "verdict", "result": "pass"}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "approver", "model": "opus", "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "verdict", "result": "pass"}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "gate", "model": null, "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "gate", "result": "would merge"}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "publish", "model": null, "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "merge", "result": "not merged", "risk": "high", "changed_lines": 12, "reasons": ["risk"]}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "person", "model": null, "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "outcome", "result": "fine"}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "builder", "model": "opus", "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "fix_round_started", "result": ""}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "approver", "model": "opus", "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "approval_started", "result": ""}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "gate", "model": null, "commit": "cccccccccccccccccccccccccccccccccccccccc", "action": "gate_error", "result": ""}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "001-x", "actor": "spec-writer", "model": "sonnet", "commit": null, "action": "failure", "result": "rate_limit"}
+{"version": 2, "time": "2026-01-15T10:00:00+00:00", "task": "002-y", "actor": "person", "model": null, "commit": null, "action": "stopped", "result": ""}

@@ -169,6 +169,43 @@ class Lifecycle(StatusTest):
         self.assertFalse((self.repo / ".factory" / "events.jsonl").exists())
 
 
+class Fields(StatusTest):
+    def test_title_limit_and_when_the_state_changed(self):
+        self.write(".factory/001-x/spec.md", SPEC)
+        self.written()
+        first = self.status()
+        self.assertEqual((first["version"], first["title"], first["max_rounds"]), (2, "X", 3))
+        self.assertEqual(first["state_since"], first["updated"])
+        old = "2020-01-01T00:00:00+00:00"
+        (self.run_dir / "status.json").write_text(json.dumps(dict(first, state_since=old)))
+        self.written()
+        self.assertEqual(self.status()["state_since"], old)
+        self.approve()
+        self.written(agent=None)
+        self.assertNotEqual(self.status()["state_since"], old)
+
+    def test_a_version_1_file_keeps_its_last_write_as_state_since(self):
+        self.write(".factory/001-x/spec.md", SPEC)
+        old = "2020-01-01T00:00:00+00:00"
+        self.write(".factory/001-x/status.json", json.dumps({"version": 1, "state": "awaiting_approval",
+                                                             "updated": old}))
+        self.written()
+        self.assertEqual(self.status()["state_since"], old)
+
+    def test_a_task_without_a_spec_has_a_status(self):
+        self.write(".factory/001-x/phase.json", json.dumps({"state": "drafting"}))
+        self.written()  # records although there is no spec
+        status = self.status()
+        self.assertEqual((status["state"], status["title"], status["risk"]), ("drafting", None, None))
+
+    def test_needs_human_always_has_a_code(self):
+        self.start()
+        self.build("app/auth.py")
+        self.check()
+        self.gate()
+        self.assertEqual(self.status()["reason_codes"], ["unrecorded"])
+
+
 class TheGateDoesNotReadThem(StatusTest):
     def test_forged_or_broken_files_change_nothing(self):
         self.start()

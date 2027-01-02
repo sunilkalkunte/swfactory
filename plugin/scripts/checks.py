@@ -15,8 +15,8 @@ import subprocess
 import sys
 
 from approvals import approval_problem
-from common import (CONFIG, MAX_ROUNDS, FactoryError, changes, git, in_venv, limited_environment,
-                    load_config, low_risk, main_root, production_lines, read_json, remote_head, rounds, run_dir, ui_changed, with_venv, write_json)
+from common import (CONFIG, FactoryError, changes, git, in_venv, limited_environment,
+                    load_config, low_risk, main_root, max_rounds, production_lines, read_json, remote_head, rounds, run_dir, ui_changed, with_venv, write_json)
 from status import record
 from sync import refresh
 
@@ -110,7 +110,7 @@ def run_checks(root, feature):
         # Also stops a failed check from being retried until it passes.
         raise FactoryError(f"there is no new commit since round {done[-1][0]}")
     number = done[-1][0] + 1 if done else 1
-    limit = min(config.get("limits", {}).get("max_rounds", MAX_ROUNDS), MAX_ROUNDS)
+    limit = max_rounds(config)
     if number > limit:
         raise FactoryError(f"all {limit} rounds are used up")
     commands = config.get("commands", {})

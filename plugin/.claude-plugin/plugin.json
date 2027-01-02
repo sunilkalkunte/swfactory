@@ -1,6 +1,6 @@
 {
   "name": "swfactory",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Takes a requirement to a reviewed change: spec, approval, build, independent reviews and a fix loop.",
   "author": { "name": "sunilkalkunte" },
   "license": "Apache-2.0",
