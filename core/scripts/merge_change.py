@@ -66,6 +66,15 @@ def refusals(root, feature, state, sha):
     return found
 
 
+def blocked(cwd, feature):
+    """Whether GitHub says its rules hold the pull request back. The conditions above passed, so a review is left."""
+    try:
+        found = json.loads(gh(cwd, "pr", "view", f"factory/{feature}", "--json", "mergeStateStatus"))
+        return found["mergeStateStatus"] == "BLOCKED"
+    except (FactoryError, ValueError, KeyError, TypeError):
+        return False
+
+
 def tree(cwd, commit):
     return git(cwd, "rev-parse", f"{commit}^{{tree}}").strip()
 
@@ -113,8 +122,12 @@ def merge(root, feature, sha):
                 failed = error  # GitHub can merge and still report a failure, so ask what it holds
             done = json.loads(gh(run / "worktree", "pr", "view", f"factory/{feature}", "--json", "state"))
             if done["state"] != "MERGED":
-                found = [("could_not_check", f"could not check or merge: {failed}") if failed else
-                         ("not_finished", "GitHub accepted the request but has not merged the pull request")]
+                if failed and blocked(run / "worktree", feature):
+                    found = [("github_rules", "GitHub's rules did not allow the merge; most likely it is waiting "
+                                              "for a code owner's review")]
+                else:
+                    found = [("could_not_check", f"could not check or merge: {failed}") if failed else
+                             ("not_finished", "GitHub accepted the request but has not merged the pull request")]
     except (FactoryError, ValueError, KeyError, TypeError, OSError) as error:
         found = [("could_not_check", f"could not check or merge: {error}")]
     if found:

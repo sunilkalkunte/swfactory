@@ -129,7 +129,7 @@ def owners(root, branch, agent):
     where = next((name for name in OWNER_FILES if name in files), None)
     if not where:
         return finding("code owners", NO, f"there is no CODEOWNERS file on {branch}, so nothing waits for you")
-    if api(root, f"repos/{{owner}}/{{repo}}/codeowners/errors")["errors"]:
+    if api(root, "repos/{owner}/{repo}/codeowners/errors")["errors"]:
         return finding("code owners", NO, f"GitHub reports errors in {where}; a line with one protects nothing")
     text = base64.b64decode(api(root, f"repos/{{owner}}/{{repo}}/contents/{where}?ref={branch}")["content"])
     lines = [line.split("#")[0].split() for line in text.decode("utf-8").splitlines()]

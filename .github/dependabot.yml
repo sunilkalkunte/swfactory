@@ -1,0 +1,8 @@
+# Keeps the actions' pins current. It does not look at core/templates/factory-ci.yml; tests/test_ci.py fails when
+# the two drift, so change the template in the same pull request.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

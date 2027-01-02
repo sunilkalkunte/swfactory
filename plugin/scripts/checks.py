@@ -10,12 +10,12 @@ the merge would be refused after the whole build. --anyway builds it for a perso
 Exit codes: 0 passed, 1 a check failed, 2 cannot go on.
 """
 import json
-import os
 import shutil
 import subprocess
 import sys
 
-from common import (CONFIG, MAX_ROUNDS, FactoryError, approval_problem, changes, git, in_venv, limited_environment,
+from approvals import approval_problem
+from common import (CONFIG, MAX_ROUNDS, FactoryError, changes, git, in_venv, limited_environment,
                     load_config, low_risk, main_root, production_lines, read_json, remote_head, rounds, run_dir, ui_changed, with_venv, write_json)
 from status import record
 from sync import refresh

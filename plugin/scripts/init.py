@@ -20,6 +20,7 @@ CI = ".github/workflows/factory-ci.yml"
 SETTINGS = ".claude/settings.json"
 TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "factory-ci.yml"
 MODELS = {"strong": "opus", "standard": "sonnet"}
+MODEL_NAMES = ("opus", "sonnet", "haiku", "fable")  # what the build skill can pass when it starts an agent
 MARKETPLACE = {"source": {"source": "github", "repo": "sunilkalkunte/swfactory"}}
 PLUGIN = "swfactory@swfactory"
 GUARDED_BRANCHES = ("main", "master")
@@ -272,6 +273,9 @@ def check_answers(answers):
     limit = answers.get("max_changed_lines")
     if type(limit) is not int or not 1 <= limit <= MAX_CHANGED_LINES:
         raise FactoryError(f'"max_changed_lines" must be a whole number from 1 to {MAX_CHANGED_LINES}')
+    models = answers.get("models", {})
+    if not (isinstance(models, dict) and set(models) <= set(MODELS) and all(m in MODEL_NAMES for m in models.values())):
+        raise FactoryError(f'"models" may set "strong" and "standard", each to one of {", ".join(MODEL_NAMES)}')
 
 
 def merged_settings(root):
@@ -298,7 +302,7 @@ def write(root, answers):
     steps = python_install(root, answers["commands"])
     workflow = workflow.replace("          # swfactory:python\n", "".join(f"          {line}\n" for line in steps))
     ignore = read_text(root / ".gitignore")
-    config = {"commands": answers["commands"], "models": MODELS,
+    config = {"commands": answers["commands"], "models": {**MODELS, **answers.get("models", {})},
               "limits": {"max_changed_lines": answers["max_changed_lines"]}, "pr": answers["pr"],
               "env": listed_variables(answers)}
     if answers.get("auto_merge"):

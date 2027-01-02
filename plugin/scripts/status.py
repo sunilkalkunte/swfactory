@@ -4,12 +4,12 @@ Only scripts and hooks write them, through record(). The gate never reads them. 
 output, error text or reviewers' prose, and a failure here never changes what a script decides.
 """
 import json
-import os
 import re
 import sys
 from datetime import datetime, timezone
 
-from common import (CONFIG, approval_problem, fixed_reason, load_config, low_risk, parse_verdict, read_json, rounds, run_dir, spec_status,
+from approvals import approval_problem
+from common import (CONFIG, fixed_reason, load_config, low_risk, parse_verdict, read_json, rounds, run_dir, spec_status,
                     worktrees, write_json)
 
 VERSION = 1

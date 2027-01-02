@@ -138,6 +138,11 @@ class Write(InitTest):
         started = self.script("checks.py", "start", "001-x")
         self.assertEqual(started.returncode, 0, started.stderr)
 
+    def test_the_chosen_models_are_written_and_the_rest_keep_their_default(self):
+        self.assertEqual(self.init("write", dict(ANSWERS, models={"standard": "haiku"})).returncode, 0)
+        config = json.loads((self.repo / "factory.config.json").read_text())
+        self.assertEqual(config["models"], {"strong": "opus", "standard": "haiku"})
+
     def test_existing_settings_are_kept(self):
         self.write(".claude/settings.json", json.dumps({"model": "x", "enabledPlugins": {"a@b": True}}))
         self.assertEqual(self.init("write", ANSWERS).returncode, 0)
@@ -171,7 +176,8 @@ class Write(InitTest):
         self.assertIs(json.loads((self.repo / "factory.config.json").read_text())["auto_merge"], True)
 
     def test_refusals_leave_the_repository_untouched(self):
-        for bad in ({}, dict(ANSWERS, commands={}), dict(ANSWERS, pr="yes"), dict(ANSWERS, max_changed_lines=401)):
+        for bad in ({}, dict(ANSWERS, commands={}), dict(ANSWERS, pr="yes"), dict(ANSWERS, max_changed_lines=401),
+                    dict(ANSWERS, models={"strong": "gpt"}), dict(ANSWERS, models={"tiny": "opus"})):
             self.assertRefused(bad)
         for path, text in ((".claude/settings.json", "not json"), (".claude/settings.json", "[]"),
                            (WRITTEN[1], "mine"), ("factory.config.json", "{}")):

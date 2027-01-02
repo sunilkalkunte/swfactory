@@ -12,7 +12,11 @@ swfactory is an independent project for Claude Code. It is not made or endorsed 
 
 It runs a repository's code and commands on your machine with your permissions, without a sandbox. Do not use it on code or requirements from someone you do not trust.
 
-Start with the [quickstart](docs/quickstart.md). A user interface can follow a task through [status files, an event log and a record of what each agent is doing](docs/status.md).
+Start with the [quickstart](docs/quickstart.md), or look at [a sample run](docs/sample-run.md). A user interface can follow a task through [status files, an event log and a record of what each agent is doing](docs/status.md).
+
+## Models
+
+`init` asks which model each tier uses, and `factory.config.json` keeps the answer: `"models": {"strong": "opus", "standard": "sonnet"}`. `strong` is the builder, the security reviewer and the approver; `standard` is the spec writer, the code reviewer and the UI reviewer. A stronger model uses more of your plan's allowance, and a weaker one is likelier to miss things.
 
 ## Auto-merge (experimental)
 
@@ -51,6 +55,8 @@ The security reviewer is also told to escalate personal data, which may catch so
 
 ## What the gate does not guarantee
 
+[SECURITY.md](SECURITY.md#what-holds-each-claim) says for each claim whether GitHub enforces it, a local safety net catches mistakes, or nothing does.
+
 - **That the change is correct or safe.** The reviewers are language models reading code. They miss things.
 - **That anything on GitHub enforces the reviews.** GitHub can require the CI check. It cannot verify that the AI reviews happened.
 - **That an auto-merged change was reviewed.** The reviews and your approval are files on your machine, which an agent with a shell could forge. CI and the ruleset are the only checks outside it.
@@ -62,7 +68,7 @@ Do not run it in bypass permissions mode. Its scripts and hooks run with your pe
 
 ## Status
 
-Version 0.5, built-in reviewers only ([changelog](CHANGELOG.md)). Commands and checks are detected for Python and Node; other stacks work if you give the commands and edit the CI file. It has been run on macOS. Windows is not supported.
+Version 0.6, built-in reviewers only ([changelog](CHANGELOG.md)). Commands and checks are detected for Python and Node; other stacks work if you give the commands and edit the CI file. It needs Python 3.9 or later. It is used on macOS, and CI runs its tests on Linux and macOS. Windows is not supported.
 
 On real GitHub, the generated CI file has been run for Python and npm projects, not for pnpm or yarn. Pull requests from builds, the `needs-human` label, one auto-merge and the record of merges made by hand have been run with a Python repository.
 
@@ -74,7 +80,7 @@ For Node, only npm has been tried, not pnpm or yarn. Checks run in a worktree in
 
 ## Working on it
 
-`plugin/` is generated from `core/` and `adapters/claude/`. Edit those, then run `python3 build.py` and `python3 -m unittest discover -s tests`. The design is in [PLAN.md](PLAN.md), and [releasing](docs/releasing.md) says how a version goes out.
+`plugin/` is generated from `core/` and `adapters/claude/`. Edit those, then run `python3 build.py` and `python3 -m unittest discover -s tests`. The design is in [PLAN.md](PLAN.md), and [releasing](docs/releasing.md) says how a version goes out. See [contributing](CONTRIBUTING.md) and [support](SUPPORT.md).
 
 ## Licence
 

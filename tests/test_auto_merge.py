@@ -21,6 +21,8 @@ case "$*" in
   "pr checks"*) exit 0;;
   "pr view"*state,headRefOid,baseRefName,mergeCommit*) cat "$GH_DIR/now";;
   "pr list"*) if [ -f "$GH_DIR/list" ]; then cat "$GH_DIR/list"; else exit 1; fi;;
+  "pr view"*mergeStateStatus*) answer mergestate '{"mergeStateStatus":"UNKNOWN"}';;
+  "api "*pulls/*/reviews*) answer reviews nothing;;
   "pr view"*mergeCommit*) printf '{"mergeCommit":{"oid":"%s"}}' "$(base)";;
   "pr view"*baseRefName*) answer pr "{\"state\":\"OPEN\",\"headRefOid\":\"$(head)\",\"baseRefName\":\"main\"}";;
   "pr view"*headRefOid*) printf '{"url":"u","headRefOid":"%s"}' "$(head)";;
@@ -316,6 +318,15 @@ class Refuses(MergeTest):
         self.assertNotMerged("has not merged")
 
 
+class Approvals(MergeTest):
+    def test_a_merge_that_githubs_rules_block_says_so(self):
+        self.says("refuse", "")
+        self.says("mergestate", '{"mergeStateStatus":"BLOCKED"}')
+        self.assertNotMerged("code owner")
+        log = (self.repo / ".factory" / "events.jsonl").read_text().splitlines()
+        self.assertEqual(json.loads(log[-1])["reasons"], ["github_rules"])
+
+
 class HandMerges(MergeTest):
     def merged_by_hand(self, head=None, state="MERGED", tree="HEAD", into="main"):
         """Build a high risk change, so it waits for a person, then squash it onto main as GitHub would."""
@@ -326,7 +337,7 @@ class HandMerges(MergeTest):
         self.commit = self.git("commit-tree", files, "-p", base, "-m", "squash").strip()
         self.git("push", "-q", "origin", f"{self.commit}:refs/heads/main")
         self.says("now", json.dumps({"state": state, "headRefOid": head or self.sha, "baseRefName": into,
-                                     "mergeCommit": {"oid": self.commit}}))
+                                     "mergeCommit": {"oid": self.commit}, "number": 1}))
 
     def merges(self):
         log = (self.repo / ".factory" / "events.jsonl").read_text().splitlines()
@@ -346,6 +357,14 @@ class HandMerges(MergeTest):
         self.assertEqual(self.merges().count(("person", "merged")), 1)
         self.assertEqual(self.git("rev-parse", "main"), main)  # no branch is moved
         self.assertFalse((self.github / "merged").exists())
+
+    def test_who_approved_the_merged_commit_is_kept(self):
+        self.merged_by_hand()
+        review = {"state": "APPROVED", "user": {"login": "me", "type": "User"}, "commit_id": self.sha,
+                  "submitted_at": "t"}
+        self.says("reviews", json.dumps([review]))
+        self.script("sync.py")
+        self.assertEqual(self.merged()["approved_by"], [{"by": "me", "at": "t"}])
 
     def test_files_that_differ_are_said_to_differ(self):
         self.merged_by_hand(tree="HEAD~1")

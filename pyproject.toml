@@ -1,0 +1,12 @@
+# Lint and types for this repository's own code. plugin/ is generated from core/ and adapters/, so it is not
+# linted twice. The demo app has its own settings.
+
+[tool.ruff]
+target-version = "py39"
+extend-exclude = ["plugin", "examples"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.mypy]
+python_version = "3.10"

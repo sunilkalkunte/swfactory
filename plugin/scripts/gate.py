@@ -13,7 +13,8 @@ import shlex
 import sys
 from pathlib import Path
 
-from common import (BUILTIN_REVIEWERS, FactoryError, approval_problem, changes, escalations, git, load_config,
+from approvals import approval_problem
+from common import (BUILTIN_REVIEWERS, FactoryError, changes, escalations, git, load_config,
                     low_risk, main_root, parse_verdict, read_json, rounds, run_dir, ui_changed, write_json)
 from status import record
 

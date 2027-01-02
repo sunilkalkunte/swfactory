@@ -315,10 +315,18 @@ Each part is one pull request.
 | Part | What and where | Done when and tested by | Risk | Needs |
 | --- | --- | --- | --- | --- |
 | 3b.10 Guard the default branch | Moved into 3c.5 | | | |
-| 3b.11 Python 3.9 and macOS | `ci.yml`, `README.md` | 3.9 is stated as the minimum; separate jobs for it and for macOS pass | Medium | 3b.2 |
-| 3b.12 Choose models | `init.py`, `init` skill, `README.md` | `init` asks and explains the effect on usage; a test for each answer | Low | |
-| 3b.13 Code scanning, lint and types | CodeQL, Dependabot, lint and type config | All pass, with no reformatting; scanning is a job of its own | Medium | |
-| 3b.14 Community files and a sample run | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, issue and pull request templates, `CODEOWNERS`, `.gitattributes`, `.editorconfig`, `.pre-commit-config.yaml`, `.gitleaks.toml` | Each exists or is deferred on purpose | Low | |
+| 3b.11 Python 3.9 and macOS (done) | `ci.yml`, `README.md` | 3.9 is stated as the minimum; separate jobs for it and for macOS pass | Medium | 3b.2 |
+| 3b.12 Choose models (done) | `init.py`, `init` skill, `README.md` | `init` asks and explains the effect on usage; a test for each answer | Low | |
+| 3b.13 Code scanning, lint and types (done) | CodeQL, Dependabot, lint and type config | All pass, with no reformatting; scanning is a job of its own | Medium | |
+| 3b.14 Community files and a sample run ([done](#left-out-of-3b14)) | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, issue and pull request templates, `CODEOWNERS`, `.gitattributes`, `.editorconfig`, `.pre-commit-config.yaml`, `.gitleaks.toml` | Each exists or is deferred on purpose | Low | |
+
+### Left out of 3b.14
+
+- `CODE_OF_CONDUCT.md`: it needs a contact for reports that can be public. Add it when there is one, and before outside contributors.
+- `.gitleaks.toml`: the default rules are wanted as they are.
+- `.pre-commit-config.yaml`: CI runs the same checks.
+
+`CODEOWNERS` has no effect until the ruleset requires review from code owners, which it does not while the owner opens the pull requests.
 
 ### Repository settings, changed by the maintainer
 
@@ -346,10 +354,10 @@ Each part is one pull request.
 | 3c.1 Prove the boundary ([done](#what-3c1-showed)) | A throwaway repository; notes only | An agent identity can push a branch and open a pull request, but cannot merge it unreviewed, edit rules or change workflow files, and cannot reach the person's credentials. Also tried: whether low-risk changes can still merge unattended under those rules (not known to be possible) | Each attempted by hand | High | A second account or app |
 | 3c.2 Strict-mode check | `init.py`, a setup guide | Reports the identity in use, whether it is an admin, and the review rules. What it cannot see, including whether the person's credentials are reachable, is "could not check". It warns; it does not refuse | Faked `gh` replies | High | 3c.1 |
 | 3c.3 Auto-merge limits and record | `merge_change.py`, `gate.py`, `status.py`, schemas | Stays opt-in, experimental and `risk: low` only. The diff is still checked whatever the label says. Each attempt records risk, changed lines and a fixed reason when refused. After a merge the person can record "fine", "needed a fix" or "reverted" | One refusal per condition; each record | High | |
-| 3c.4 Approvals in one replaceable module | `record_approval.py`, `common.py`, the module | Records who, the spec hash, the base commit and when. Under strict mode, merge approval is the person's GitHub review of the exact head commit | Forged local file, changed spec, new commit | High | 3c.1 |
+| 3c.4 Approvals in one replaceable module (done) | `record_approval.py`, `common.py`, the module | Records who, the spec hash, the base commit and when. Under strict mode, merge approval is the person's GitHub review of the exact head commit | Forged local file, changed spec, new commit | High | 3c.1 |
 | 3c.5 Guard gaps | `hooks.json`, `guard.py` | MCP tools that push, merge or change rules are blocked by name; the detected default branch is protected as well as `main` and `master` | Guard tests | High | |
 | 3c.6 Isolation ([done](#what-3c1-showed)) | Docs, perhaps setup files | One supported separate account or container for builds and checks. Claude Code's sandbox alone is not enough: its documentation says it is not a security boundary | Reading credentials fails inside it | High | 3c.1 |
-| 3c.7 Claims | `README.md`, `SECURITY.md` | Each control is marked enforced by GitHub, a local safety net, or not enforced. Known limits stay listed until a fix is tested | Each claim matches a test | Medium | Updated by each part |
+| 3c.7 Claims (done) | `README.md`, `SECURITY.md` | Each control is marked enforced by GitHub, a local safety net, or not enforced. Known limits stay listed until a fix is tested | Each claim matches a test | Medium | Updated by each part |
 
 3c.3 is judged after 10 low-risk changes have merged by themselves; any revert or follow-up fix is looked at first. So far there has been one, a one-line test change, which shows that the path works and nothing about how safe it is.
 
@@ -381,7 +389,7 @@ A second trial ran in a Codespace opened as the second account. It held no other
 - The ruleset requires zero approvals and the code owner's review. `CODEOWNERS` owns everything, then leaves out the folders an agent may merge alone. Start with documents only.
 - Tests, CI files, `CODEOWNERS`, the factory config and security-related code stay owned: unowned tests could be weakened with nobody looking.
 - The agent's token must not have `workflow`. The strict-mode check (3c.2) reports a token that does.
-- A refusal by GitHub for want of a review should be logged as its own reason, not as `could_not_check`.
+- A merge that GitHub's rules block is logged as `github_rules`.
 
 ### Each known bypass
 
@@ -391,7 +399,7 @@ A second trial ran in a Codespace opened as the second account. It held no other
 | Scripts, built-up commands, git aliases, direct API calls | Stay past the guard; test that the boundary stops the merge and the rule change |
 | Other branch names | Test (3c.5) |
 | A repository without `factory.config.json` | Stays: the plugin is off there on purpose |
-| Forged `approval.json`, a detached process, the Agent SDK, a renamed `claude` | The local record stays forgeable; test what strict mode stops (3c.4) |
+| Forged `approval.json`, a detached process, the Agent SDK, a renamed `claude` | The local record stays forgeable. Under strict mode GitHub still requires the owner's review of owned files; swfactory records that review and decides nothing by it (3c.4) |
 | Desktop app and IDE extensions not tried | Test by hand |
 | Test link: file access, IPv6, other local programs | Reduced by 3c.6; the rest stated |
 | Auto-merge trusts local records, including verdicts and the builder record | Stays without the boundary, and is stated; 3c.1 looks for a way to close it |

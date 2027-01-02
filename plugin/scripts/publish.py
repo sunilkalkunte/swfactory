@@ -91,7 +91,6 @@ def publish(root, feature):
         return None
     if state.get("merged"):
         raise FactoryError("this feature is already merged")
-    worktree = run / "worktree"
     result = evaluate(root, feature)
     done = rounds(run)
     # Never push a commit whose checks, including the secret scan, did not pass.

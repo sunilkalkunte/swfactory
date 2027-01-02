@@ -29,6 +29,11 @@ jobs:
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Lint and types
+        run: |
+          pip install ruff==0.17.8 mypy==2.5.0
+          ruff check .
+          mypy plugin/scripts
       - run: python3 build.py --check
       - run: python3 build.py --check-version
       - run: python3 -m unittest discover -s tests -v
@@ -41,3 +46,35 @@ jobs:
           python -m pytest -q
       - name: Secret scan
         run: gitleaks git --no-banner --redact .
+
+  # The oldest Python the scripts support, and the other system swfactory is used on. The ruleset asks only for
+  # `checks`.
+  compatibility:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04  # the newest Ubuntu with a Python 3.9
+            python: "3.9"
+            gitleaks: linux_x64
+            sha256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          - os: macos-latest
+            python: "3.12"
+            gitleaks: darwin_arm64
+            sha256: b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install gitleaks
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_${{ matrix.gitleaks }}.tar.gz
+          echo "${{ matrix.sha256 }}  $RUNNER_TEMP/gitleaks.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - run: python3 -m unittest discover -s tests -v
