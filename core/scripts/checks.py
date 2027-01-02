@@ -118,7 +118,8 @@ def run_checks(root, feature):
         raise FactoryError(f"{CONFIG} at the base commit lists no commands")
 
     env = with_venv(root, limited_environment(config), worktree)  # first, so an unset name costs no round
-    record(root, feature, "checks_started", "checks", commit=sha, state="checking")
+    record(root, feature, "checks_started", "checks", commit=sha, state="checking",
+           phase={"step": None, "held": None})
     results = [shell(name, command, worktree, env) for name, command in commands.items()]
     results.append(secret_scan(worktree, base))
     passed = all(result["exit_code"] == 0 for result in results)

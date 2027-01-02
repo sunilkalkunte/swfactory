@@ -322,6 +322,67 @@ class SpecStage(StatusTest):
         self.assertFalse((self.repo / ".factory" / "009-none").exists())
 
 
+class Steps(StatusTest):
+    def call(self, role, agent="a1", tool="Read"):
+        event = {"cwd": str(self.repo), "hook_event_name": "PreToolUse", "agent_type": f"swfactory:{role}",
+                 "agent_id": agent, "session_id": "s", "tool_name": tool,
+                 "tool_input": {"file_path": str(self.tree / "app" / "main.py")}}
+        done = self.script("note_activity.py", event=event)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def actions(self, name):
+        return [event["action"] for event in self.events()].count(name)
+
+    def test_a_fix_round_shows_building_until_checks_start(self):
+        self.start()
+        self.call("builder")
+        self.assertEqual(self.actions("fix_round_started"), 0)  # the first round already shows it
+        sha = self.build("broken", "x\n")
+        self.check()
+        self.assertEqual(self.status()["state"], "checks_failed")
+        self.call("builder")  # the same agent, resumed
+        self.call("builder")
+        self.assertEqual((self.status()["state"], self.actions("fix_round_started")), ("building", 1))
+        (self.tree / "broken").unlink()
+        later = self.build()
+        self.written(agent=None)  # another record, after the builder's commit
+        self.assertEqual(self.status()["state"], "building")
+        self.assertNotEqual(sha, later)
+        self.assertEqual(self.check().returncode, 0)
+        self.assertEqual(self.status()["state"], "reviewing")
+
+    def test_the_approver_shows_approving_until_the_gate(self):
+        self.start()
+        sha = self.build()
+        self.check()
+        self.call("approver")
+        self.call("approver")
+        self.assertEqual((self.status()["state"], self.actions("approval_started")), ("approving", 1))
+        self.pass_all(sha)
+        self.assertEqual(self.status()["state"], "approving")
+        self.gate()
+        self.assertEqual(self.status()["state"], "would_merge")
+
+    def test_a_gate_that_cannot_run_is_not_hidden_by_the_approver(self):
+        self.start()
+        self.build()
+        self.check()
+        self.call("approver")
+        good = (self.run_dir / "run.json").read_text()
+        (self.run_dir / "run.json").write_text(json.dumps({"base": "0" * 40}))
+        self.assertEqual(self.script("gate.py", "001-x").returncode, 1)
+        status = self.status()
+        self.assertEqual((status["state"], status["reason_codes"]), ("needs_human", ["gate_error"]))
+        (self.run_dir / "run.json").write_text(good)
+        self.call("approver")
+        self.assertEqual(self.status()["state"], "approving")
+
+    def test_a_task_that_was_not_started_is_left_alone(self):
+        self.write(".factory/001-x/spec.md", SPEC)
+        self.call("builder")
+        self.assertFalse((self.run_dir / "status.json").exists())
+
+
 class TheGateDoesNotReadThem(StatusTest):
     def test_forged_or_broken_files_change_nothing(self):
         self.start()

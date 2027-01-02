@@ -29,7 +29,7 @@ Both carry a `version`, now `2`. It changes if a field or a fixed value is added
 | `needs_answers` | The spec writer asked questions, or proposed splitting the feature | [example](examples/status/needs_answers.json) |
 | `awaiting_approval` | The spec is written and no valid approval exists | [example](examples/status/awaiting_approval.json) |
 | `approved` | A person approved the spec; the build has not started | [example](examples/status/approved.json) |
-| `building` | The worktree exists and no commit has been checked | [example](examples/status/building.json) |
+| `building` | The builder is at work: before the first check, or fixing findings | [example](examples/status/building.json) |
 | `checking` | The checks are running | [example](examples/status/checking.json) |
 | `checks_failed` | The last checked commit failed a check | [example](examples/status/checks_failed.json) |
 | `reviewing` | The checks passed; the gate has not decided | [example](examples/status/reviewing.json) |
@@ -40,7 +40,7 @@ Both carry a `version`, now `2`. It changes if a field or a fixed value is added
 | `merged` | The pull request was merged, by auto-merge or by a person. For a person's merge, `run.json` keeps who approved that commit on GitHub, when it could be read | [example](examples/status/merged.json) |
 | `stopped` | The task was closed and will not be built | [example](examples/status/stopped.json) |
 
-`approving` is in the format but nothing sets it yet. `stopped` is set only when a person closes a task that waits on a split; there is no command yet that stops a build.
+`building` also shows while the builder fixes findings, and `approving` from the approver's first call that names the task until the gate runs. `stopped` is set only when a person closes a task that waits on a split; there is no command yet that stops a build.
 
 An [example event log](examples/events.jsonl) is also given.
 
@@ -61,7 +61,7 @@ An [example event log](examples/events.jsonl) is also given.
 
 - **It shows the last recorded event.** If a person edits a spec in an editor, the status does not change until the next script or hook runs. Do not treat it as permission to do anything.
 - **A script that is stopped part way leaves the last state**, so `checking` or `waiting_for_ci` can be out of date. Compare `updated` with the time now.
-- **While the builder is fixing findings, the state stays `reviewing` or `checks_failed`** until the next checks start.
+- **A fix round or the approver shows from its first tool call that names the task**, so for a moment after it starts the state is still the one before.
 - **If opening the pull request fails**, the state is `needs_human` with the code `pull_request_failed` and a `pull_request` event whose result is `failed`. `reasons` can be empty: the error text is shown in the session only, as it can hold a token.
 - **If the gate cannot run**, the state is `needs_human` with the code `gate_error`. Both are kept until the gate runs again, a pull request opens or a new commit is made.
 - **Before the spec is written**, `title` and `risk` are null. A session that is closed while drafting or while asking leaves `drafting` or `needs_answers`; compare `state_since` with the time now. `needs_answers` does not hold the questions.
@@ -70,7 +70,7 @@ An [example event log](examples/events.jsonl) is also given.
 - **`merge` events carry `risk` and `changed_lines`.** The lines are production code only, so a change to tests or docs shows 0.
 - **`merged_at` is when GitHub says the pull request was merged**, on a `merge` event for a merge, by auto-merge or by a person, and in `run.json`. `time` is still when the event was written. It is left out if GitHub gave no merge time, and in records made before 0.7.0.
 - **An `outcome` event** says how a merged change turned out: `fine`, `fix` or `reverted`, as a person typed with `/swfactory:outcome`. A later one replaces an earlier one.
-- **The builder has no event of its own.** `checks_started` names the commit it made.
+- **The builder has one event, `fix_round_started`**, and none for the first round. `checks_started` names the commit it made.
 - **`model` is the model the config asks for.** Claude Code does not tell a hook which model ran.
 - **No check output, error text or reviewers' prose.** `reasons` can name files and field names. Read the verdict files for the findings.
 - **They are not proof.** A script an agent writes could change them.

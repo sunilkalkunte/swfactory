@@ -182,10 +182,11 @@ def main(argv):
         run.mkdir(parents=True, exist_ok=True)
         write_json(run / "result.json", result)
         (run / "result.md").write_text(report(result), encoding="utf-8")
-        record(root, argv[0], "gate", "gate", result["result"], result["sha"], phase={"held": None})
+        record(root, argv[0], "gate", "gate", result["result"], result["sha"], phase={"held": None, "step": None})
     except (FactoryError, ValueError, KeyError, OSError) as error:
         if root:
-            record(root, argv[0], "gate_error", "gate", phase={"held": {"code": "gate_error", "stopped_at": "gate"}})
+            record(root, argv[0], "gate_error", "gate", phase={"held": {"code": "gate_error", "stopped_at": "gate"},
+                                                          "step": None})
         print(f"needs human: the gate could not run: {error}", file=sys.stderr)
         return 1
     print(report(result))
