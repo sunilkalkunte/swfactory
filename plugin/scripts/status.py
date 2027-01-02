@@ -108,6 +108,11 @@ def build(root, feature, state=None):
         held = None
     if held:
         state = "needs_human"
+    # The builder in a fix round, or the approver, at work. Nothing in the task's other records says so.
+    step = phase.get("step")
+    if step and not given and state != "merged" and (
+            step.get("round") == number if step["name"] == "building" else step.get("commit") == commit):
+        state = step["name"]
     waiting = state in ("needs_human", "needs_answers")
     if state in ("needs_answers", "stopped"):
         stopped_at = "spec"
@@ -177,6 +182,9 @@ def write(root, feature, action, actor, result, commit, state, reasons, merged_a
         except ImportError:
             pass
         if phase:
+            # Checked under the lock, so calls made together log one start.
+            if phase.get("step") and (read_json(run / "phase.json") or {}).get("step") == phase["step"]:
+                return
             save_phase(root, run, phase)
         status = build(root, feature, state)
         before = read_json(run / "status.json")
@@ -194,6 +202,25 @@ def write(root, feature, action, actor, result, commit, state, reasons, merged_a
         write_json(run / "status.json", status)
         with open(run.parent / "events.jsonl", "a", encoding="utf-8") as log:
             log.write(json.dumps(event) + "\n")
+
+
+def start_step(root, feature, name):
+    """Note that the builder or the approver is at work, from its own tool calls. It never raises."""
+    try:
+        run = run_dir(root, feature)
+        started = read_json(run / "run.json")
+        if not started or started.get("merged") or not (run / "worktree").is_dir():
+            return
+        if name == "building":
+            done = rounds(run)
+            if not done:
+                return  # the first round already shows as building
+            step, action, actor = {"name": name, "round": done[-1][0]}, "fix_round_started", "builder"
+        else:
+            step, action, actor = {"name": name, "commit": current_commit(root, run)}, "approval_started", "approver"
+        record(root, feature, action, actor, phase={"step": step, "held": None})
+    except Exception as error:
+        print(f"swfactory could not update the status of {feature}: {type(error).__name__}", file=sys.stderr)
 
 
 def record(root, feature, action, actor, result="", commit=None, state=None, reasons=(), merged_at=None,

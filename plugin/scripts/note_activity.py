@@ -5,7 +5,8 @@
 
 It holds times, the kind of action and at most a file path. Never a command, output or prompt, which can hold
 a secret. It runs on every tool call, so it leaves early unless a swfactory agent made it, and it never
-fails or blocks: nothing is decided from these files.
+fails or blocks: nothing is decided from these files. A call by the builder or the approver also moves the
+task's status.
 """
 import json
 import re
@@ -15,6 +16,8 @@ from pathlib import Path
 ROLES = {"swfactory:spec-writer": "spec-writer", "swfactory:builder": "builder",
          "swfactory:security-reviewer": "security", "swfactory:code-reviewer": "code",
          "swfactory:ux-reviewer": "ux", "swfactory:approver": "approver"}
+# The agents whose work is a state of the task.
+STEPS = {"builder": "building", "approver": "approving"}
 DOING = {"Read": "reading", "Grep": "reading", "Glob": "reading", "Edit": "editing", "Write": "editing",
          "NotebookEdit": "editing", "Bash": "running a command"}
 TASK = re.compile(r"\.factory/([a-z0-9][a-z0-9-]*)/")
@@ -92,6 +95,9 @@ def note(event):
     task = seen["task"]
     if not task:
         return
+    if name == "PreToolUse" and role in STEPS:
+        from status import start_step
+        start_step(root, task, STEPS[role])
 
     target = activity / task / f"{role}.json"
     saved = read_json(target) or {}

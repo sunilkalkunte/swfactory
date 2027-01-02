@@ -40,7 +40,7 @@ Both carry a `version`, now `2`. It changes if a field or a fixed value is added
 | `merged` | The pull request was merged, by auto-merge or by a person. For a person's merge, `run.json` keeps who approved that commit on GitHub, when it could be read | [example](examples/status/merged.json) |
 | `stopped` | The task was closed and will not be built | [example](examples/status/stopped.json) |
 
-`approving` is in the format but nothing sets it yet. `stopped` is set only when a person closes a task that waits on a split; there is no command yet that stops a build.
+`building` also shows while the builder fixes findings, and `approving` from the approver's first call that names the task until the gate runs. `stopped` is set only when a person closes a task that waits on a split; there is no command yet that stops a build.
 
 An [example event log](examples/events.jsonl) is also given.
 
@@ -61,7 +61,7 @@ An [example event log](examples/events.jsonl) is also given.
 
 - **It shows the last recorded event.** If a person edits a spec in an editor, the status does not change until the next script or hook runs. Do not treat it as permission to do anything.
 - **A script that is stopped part way leaves the last state**, so `checking` or `waiting_for_ci` can be out of date. Compare `updated` with the time now.
-- **While the builder is fixing findings, the state stays `reviewing` or `checks_failed`** until the next checks start.
+- **A fix round or the approver shows from its first tool call that names the task**, so for a moment after it starts the state is still the one before.
 - **If opening the pull request fails**, the state is `needs_human` with the code `pull_request_failed` and a `pull_request` event whose result is `failed`. `reasons` can be empty: the error text is shown in the session only, as it can hold a token.
 - **If the gate cannot run**, the state is `needs_human` with the code `gate_error`. Both are kept until the gate runs again, a pull request opens or a new commit is made.
 - **Before the spec is written**, `title` and `risk` are null. A session that is closed while drafting or while asking leaves `drafting` or `needs_answers`; compare `state_since` with the time now. `needs_answers` does not hold the questions.
