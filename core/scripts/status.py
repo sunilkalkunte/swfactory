@@ -147,7 +147,7 @@ def build(root, feature, state=None):
         "reasons": [fixed_reason(reason) for reason in result["reasons"]] if result else [],
         "stopped_at": stopped_at,
         "reason_codes": list(dict.fromkeys(codes or ["unrecorded"])) if waiting else [],
-        "failure": None,
+        "failure": phase.get("failure") if state != "merged" else None,
         "outcome": {"result": outcome["result"], "at": outcome["at"]} if merged and outcome else None,
         "merge_refusal": refusal["codes"] if refusal and refusal["sha"] == commit and state != "merged" else [],
         "ci": result.get("ci") if result else None,
@@ -181,11 +181,17 @@ def write(root, feature, action, actor, result, commit, state, reasons, merged_a
             fcntl.flock(lock, fcntl.LOCK_EX)
         except ImportError:
             pass
-        if phase:
-            # Checked under the lock, so calls made together log one start.
-            if phase.get("step") and (read_json(run / "phase.json") or {}).get("step") == phase["step"]:
-                return
-            save_phase(root, run, phase)
+        saved = read_json(run / "phase.json") or {}
+        failure = saved.get("failure")
+        changes = dict(phase or {})
+        # Checked under the lock, so calls made together log one start.
+        if changes.get("step") and saved.get("step") == changes["step"] and not failure:
+            return
+        # The next step clears a failure. Another reviewer's verdict is not that: reviewers run together.
+        if failure and action != "failure" and (action != "verdict" or actor == failure["actor"]):
+            changes["failure"] = None
+        if changes:
+            save_phase(root, run, changes)
         status = build(root, feature, state)
         before = read_json(run / "status.json")
         if isinstance(before, dict) and before.get("state") == status["state"]:

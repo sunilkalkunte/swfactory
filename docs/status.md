@@ -53,11 +53,13 @@ An [example event log](examples/events.jsonl) is also given.
 | `max_rounds` | The round limit that applies |
 | `stopped_at` | With `needs_human`, `needs_answers` or `stopped`, where the task got to |
 | `reason_codes` | Fixed codes from [the schema](../core/status.schema.json). With `needs_human`, never empty: `unrecorded` for a result saved before version 2 |
-| `failure` | An agent failure or rate limit. Nothing sets it yet |
+| `failure` | An API error that stopped an agent or the session: `rate_limit` or `api_error`, which role, and when. Cleared by the next step. The state does not change |
 | `outcome` | What a person said of a merged change, and when |
 | `merge_refusal` | Why auto-merge last refused this commit |
 
 ## What to expect
+
+- **`failure` can miss things.** An agent that fails before any tool call of its own names a task, and a failure of the main session, are recorded only if that session has worked on exactly one task still under way. A spec writer that fails while drafting is usually not recorded. It was tried with a model that does not exist, not with a real rate limit. Nothing sets `agent_failed` yet.
 
 - **It shows the last recorded event.** If a person edits a spec in an editor, the status does not change until the next script or hook runs. Do not treat it as permission to do anything.
 - **A script that is stopped part way leaves the last state**, so `checking` or `waiting_for_ci` can be out of date. Compare `updated` with the time now.
