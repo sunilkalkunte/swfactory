@@ -15,7 +15,7 @@ Both carry a `version`, now `2`. It changes if a field or a fixed value is added
 
 - `running` is true while a tool call is under way, such as a test run. `doing` and `file` describe the last call.
 - `file` is relative to the worktree or the repository, and null for anything outside them.
-- `finished` is set when the agent stops, or when its session ends (`ended` says which).
+- `finished` is set when the agent stops, or when its session ends (`ended` says which). An agent stopped by an API error may report no stop, so its file stays unfinished until the session ends.
 - **It cannot prove that a build is running.** A session that is killed sends no end, so compare `updated` with the time now and say "quiet", not "working".
 - An agent appears once one of its own calls names the task. A spec writer reads older specs, so it appears only when it writes its own.
 - When an agent makes several calls at once, `running` turns false as soon as the first one ends.
@@ -53,11 +53,14 @@ An [example event log](examples/events.jsonl) is also given.
 | `max_rounds` | The round limit that applies |
 | `stopped_at` | With `needs_human`, `needs_answers` or `stopped`, where the task got to |
 | `reason_codes` | Fixed codes from [the schema](../core/status.schema.json). With `needs_human`, never empty: `unrecorded` for a result saved before version 2 |
-| `failure` | An agent failure or rate limit. Nothing sets it yet |
+| `failure` | An API error that stopped an agent or the session: `rate_limit` or `api_error`, which role, and when. Cleared by the next step. The state does not change |
 | `outcome` | What a person said of a merged change, and when |
 | `merge_refusal` | Why auto-merge last refused this commit |
 
 ## What to expect
+
+- **`failure` can miss things.** An agent that fails before any tool call of its own names a task, and a failure of the main session, are recorded only if that session has worked on exactly one build still under way. A failure while drafting is not recorded unless that spec writer had already written to its spec. It was tried with a model that does not exist, not with a real rate limit. Nothing sets `agent_failed` yet.
+- **`failure` can outlast the problem.** A builder resumed in the first round records nothing, so it stays until the checks start, and a rerun reviewer clears it only with its verdict. Compare `failure.at` with `updated` in the activity file.
 
 - **It shows the last recorded event.** If a person edits a spec in an editor, the status does not change until the next script or hook runs. Do not treat it as permission to do anything.
 - **A script that is stopped part way leaves the last state**, so `checking` or `waiting_for_ci` can be out of date. Compare `updated` with the time now.

@@ -383,6 +383,58 @@ class Steps(StatusTest):
         self.assertFalse((self.run_dir / "status.json").exists())
 
 
+class Failures(StatusTest):
+    call = Steps.call
+
+    def fail(self, role=None, agent="a1", error="rate_limit", session="s"):
+        event = {"cwd": str(self.repo), "hook_event_name": "StopFailure", "session_id": session, "error": error,
+                 "error_details": "hunter2-do-not-record", "last_assistant_message": "hunter2-do-not-record"}
+        if role:
+            event.update(agent_type=role, agent_id=agent)
+        done = self.script("note_failure.py", event=event)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def failed(self):
+        failure = self.status()["failure"]
+        return failure and (failure["code"], failure["actor"])
+
+    def test_an_agent_and_the_session_are_recorded_and_the_next_step_clears_it(self):
+        self.start()
+        self.call("builder")
+        self.fail("swfactory:builder")
+        self.assertEqual((self.failed(), self.status()["state"]), (("rate_limit", "builder"), "building"))
+        self.assertNotIn("hunter2", self.recorded())
+        sha = self.build()
+        self.check()
+        self.assertIsNone(self.failed())
+        self.fail("swfactory:security-reviewer", agent="a2", error="server_error")  # named no task yet
+        self.assertEqual(self.failed(), ("api_error", "security"))
+        self.verdict("code", sha)  # another reviewer finishing does not clear it
+        self.assertEqual(self.failed(), ("api_error", "security"))
+        self.verdict("security", sha)
+        self.assertIsNone(self.failed())
+        self.fail()
+        self.assertEqual(self.failed(), ("rate_limit", "session"))
+
+    def test_a_spec_waiting_for_approval_does_not_take_another_tasks_failure(self):
+        self.write(".factory/001-x/spec.md", SPEC)
+        self.written()
+        event = {"cwd": str(self.repo), "hook_event_name": "PreToolUse", "agent_type": "swfactory:spec-writer",
+                 "agent_id": "w1", "session_id": "s", "tool_name": "Write",
+                 "tool_input": {"file_path": str(self.run_dir / "spec.md")}}
+        self.script("note_activity.py", event=event)
+        self.fail("swfactory:spec-writer", agent="w2")
+        self.fail()
+        self.assertIsNone(self.failed())
+
+    def test_nothing_is_recorded_where_the_task_is_not_known(self):
+        self.start()
+        self.call("builder")
+        self.fail(session="another")
+        self.fail("general-purpose", agent="a9")
+        self.assertIsNone(self.failed())
+
+
 class TheGateDoesNotReadThem(StatusTest):
     def test_forged_or_broken_files_change_nothing(self):
         self.start()

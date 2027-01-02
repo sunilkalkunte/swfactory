@@ -46,6 +46,13 @@
         ]
       }
     ],
+    "StopFailure": [
+      {
+        "hooks": [
+          { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/run_hook.sh\" note_failure.py", "timeout": 10 }
+        ]
+      }
+    ],
     "SubagentStart": [
       {
         "matcher": "^swfactory:",

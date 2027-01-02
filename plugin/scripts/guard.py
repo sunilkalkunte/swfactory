@@ -30,8 +30,8 @@ INLINE_CODE = re.compile(r"\b(python[\d.]*|node)\b[^\n]*(\s-[ce]\b|<<)")
 UNMARKS = re.compile(r"(\bunset\b|\s-u)\s+CLAUDE(CODE|_CODE_SESSION_ID)\b|\bCLAUDE(CODE|_CODE_SESSION_ID)=")
 # Run by Claude Code itself. An agent running one could make up an approval or a verdict.
 HOOKS = {"record_approval.py", "save_verdict.py", "note_spec.py", "note_activity.py", "record_outcome.py",
-         "run_hook.sh"}
-HOOK_NAMES = r"\b(record_approval|save_verdict|note_spec|note_activity|record_outcome)\b"
+         "note_failure.py", "run_hook.sh"}
+HOOK_NAMES = r"\b(record_approval|save_verdict|note_spec|note_activity|record_outcome|note_failure)\b"
 # Inline code that only names a hook, such as an edit to a document, is let through.
 HOOK_NAMED = re.compile(HOOK_NAMES)
 # A parenthesised import can run over several lines.
