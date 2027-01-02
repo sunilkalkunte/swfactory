@@ -18,7 +18,7 @@ from common import CONFIG, FactoryError, as_words, git, main_root, read_json
 MAIN = ("main", "master")
 # Files only the factory's scripts and hooks may write.
 PROTECTED = (r"(factory\.config\.json|\.factory/[^\s'\"]*(approval\.json|run\.json|builder\.json|result\.(json|md)|round-\d+)"
-             r"|\.factory/([a-z0-9-]+/)?(status\.json|events\.jsonl)"
+             r"|\.factory/([a-z0-9-]+/)?(status\.json|events\.jsonl|phase\.json)"
              r"|\.factory/\.activity"
              r"|\b(security|code|ux|approver|checks)\.json)")
 SPEC = r"\.factory/[^\s'\"]*spec\.md"

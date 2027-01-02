@@ -345,7 +345,7 @@ def production_lines(files, config):
 
 
 def escalations(worktree, base, config):
-    """Why a person must decide, worked out from git alone."""
+    """(code, reason) for why a person must decide, worked out from git alone."""
     files = changes(worktree, base)
     limits = config.get("limits", {})
     max_lines = min(limits.get("max_changed_lines", MAX_CHANGED_LINES), MAX_CHANGED_LINES)
@@ -354,22 +354,22 @@ def escalations(worktree, base, config):
         path = item["path"]
         for name, pattern in PROTECTED:
             if re.search(pattern, path, re.IGNORECASE):
-                reasons.append(f"touches {name}: {path}")
+                reasons.append(("protected_change", f"touches {name}: {path}"))
                 break
         else:
             if matches(path, config.get("protected_paths", [])):
-                reasons.append(f"touches a protected path: {path}")
+                reasons.append(("protected_change", f"touches a protected path: {path}"))
         if not (TEST.search(path) or NOT_PRODUCTION.search(path)):
             why = personal_data(worktree, base, path)
             if why:
-                reasons.append(f"may touch personal data: {path} ({why})")
+                reasons.append(("personal_data", f"may touch personal data: {path} ({why})"))
         if MANIFEST.search(path) and item["added"]:
-            reasons.append(f"a dependency may have been added: {path}")
+            reasons.append(("dependency_added", f"a dependency may have been added: {path}"))
         if TEST.search(path):
-            reasons.extend(weakened(worktree, base, item))
+            reasons.extend(("tests_weakened", reason) for reason in weakened(worktree, base, item))
     lines = production_lines(files, config)
     if lines > max_lines:
-        reasons.append(f"{lines} lines of production code changed; the limit is {max_lines}")
+        reasons.append(("size_limit", f"{lines} lines of production code changed; the limit is {max_lines}"))
     return reasons
 
 

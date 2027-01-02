@@ -133,7 +133,9 @@ def merge(root, feature, sha):
     except (FactoryError, ValueError, KeyError, TypeError, OSError) as error:
         found = [("could_not_check", f"could not check or merge: {error}")]
     if found:
-        record(root, feature, "merge", "publish", "not merged", sha, reasons=[code for code, _ in found])
+        codes = [code for code, _ in found]
+        record(root, feature, "merge", "publish", "not merged", sha, reasons=codes,
+               phase={"merge_refusal": {"sha": sha, "codes": codes}})
         return False, "Not merged automatically; a person merges it:\n" + "\n".join(f"- {r}" for _, r in found)
     merged_at = github_time(done.get("mergedAt"))
     message = after_merge(root, feature, state, sha, merged_at)
