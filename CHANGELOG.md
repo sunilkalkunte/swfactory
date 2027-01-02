@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+- The record of a merge now keeps when GitHub says the pull request was merged, for auto-merges and for merges you make yourself. Merges recorded before this have no such time.
+
+If you read `events.jsonl`: `merge` events have a new field, `merged_at`. `time` is unchanged.
+
 ## 0.6.0
 
 - Spec approvals also record who approved, by git's `user.name`, and the commit you were on. Older approvals still count.

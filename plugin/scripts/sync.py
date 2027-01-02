@@ -15,10 +15,10 @@ import sys
 from approvals import github_approvals
 from common import FactoryError, main_root, read_json, write_json
 from merge_change import tree
-from status import record
+from status import github_time, record
 
 
-FIELDS = "state,headRefOid,baseRefName,mergeCommit,number"
+FIELDS = "state,headRefOid,baseRefName,mergeCommit,number,mergedAt"
 
 
 def gh(root, *args):
@@ -68,8 +68,11 @@ def refresh_task(root, run, state, sha):
     approvals = approved_by(root, reviewed[0].get("number"), sha)
     if approvals is not None:
         merged["approved_by"] = approvals
+    merged_at = github_time(reviewed[0].get("mergedAt"))
+    if merged_at:
+        merged["merged_at"] = merged_at
     write_json(run / "run.json", dict(state, merged=merged))
-    record(root, feature, "merge", "person", "merged", sha)
+    record(root, feature, "merge", "person", "merged", sha, merged_at=merged_at)
     return f"{feature}: recorded as merged"
 
 
