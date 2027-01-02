@@ -4,7 +4,7 @@ swfactory's hooks and records are a safety net: an agent using your login can me
 
 It is optional. It was tried on a public repository; a private one may need a paid GitHub plan.
 
-**It does nothing while the agent can reach your login.** An agent running as you on your computer can read your keychain, SSH keys and saved tokens. Run agents somewhere those are not, such as a separate user account, virtual machine or container. swfactory has not yet tried or documented one.
+**It does nothing while the agent can reach your login.** An agent running as you on your computer can read your keychain, SSH keys and saved tokens. Run agents somewhere those are not, such as a separate user account, virtual machine or container. swfactory has not yet run a build in one; see [In a Codespace](#in-a-codespace) for what has been tried.
 
 ## Set it up
 
@@ -26,7 +26,11 @@ A change to an owned file now waits for your review, whatever its spec says. A c
 
 ## What you still do yourself
 
-Push changes under `.github/workflows/`, including the file `/swfactory:init` writes: the agent's token is not allowed to.
+Push changes under `.github/workflows/`, including the file `/swfactory:init` writes: a classic token without `workflow` is not allowed to.
+
+## In a Codespace
+
+A Codespace opened as the agent account was tried on the boundary alone, without building anything in it. It held no other login, and GitHub still refused an unapproved merge. **Its built-in token could push a changed workflow**, although it lists no permissions. A workflow pushed to a branch can run commands in GitHub Actions before you review it, so treat the repository's Actions secrets as within the agent's reach.
 
 ## Check it
 

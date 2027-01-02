@@ -96,8 +96,9 @@ class Strict(RepoTest):
     def test_a_token_that_can_change_workflows_or_does_not_say(self):
         self.scopes = "repo, workflow"
         self.assertItem("token", "not in place")
-        self.scopes = None
-        self.assertItem("token", "could not check")
+        for unlisted in (None, ""):
+            self.scopes = unlisted
+            self.assertItem("token", "could not check")
 
     def test_each_rule(self):
         for item, rule, name, value in (

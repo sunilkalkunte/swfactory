@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- `/swfactory:strict` now says "could not check" for a token that lists no permissions. It said "in place" for a Codespace token, which can change workflows.
+
 ## 0.5.0
 
 - `/swfactory:strict` checks whether GitHub would stop an agent from merging without you: the account, the token, the branch rules, bypass and code owners. It reads and reports only.
