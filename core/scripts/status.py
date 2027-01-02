@@ -86,6 +86,7 @@ def build(root, feature, state=None):
                 verdicts[name] = {"verdict": verdict["verdict"], "blocking": severities.count("blocking"),
                                   "advisory": severities.count("advisory")}
 
+    given = state
     if state is None:
         if not spec:
             state = phase["state"]
@@ -101,10 +102,21 @@ def build(root, feature, state=None):
         else:
             state = "reviewing" if checks["passed"] else "checks_failed"
 
+    # Something that failed after the records were made, for this commit. Nothing else shows it.
+    held = phase.get("held")
+    if not held or held.get("commit") != commit or given or state == "merged":
+        held = None
+    if held:
+        state = "needs_human"
+    waiting = state == "needs_human"
+    stopped_at = (held or {}).get("stopped_at") or (result or {}).get("stopped_at")
+    refusal = phase.get("merge_refusal")
     merged = (started or {}).get("merged")
     outcome = (started or {}).get("outcome")
     # A result saved before reasons had codes has none.
-    codes = (result.get("codes") if result else None) or ["unrecorded"]
+    codes = [held["code"]] if held else []
+    if result and result["result"] != "would merge":
+        codes = (result.get("codes") or ["unrecorded"]) + codes
     updated = now()
     return {
         "version": VERSION,
@@ -121,18 +133,32 @@ def build(root, feature, state=None):
         "verdicts": verdicts,
         "changed_lines": current.get("changed_lines") if current else None,
         "reasons": [fixed_reason(reason) for reason in result["reasons"]] if result else [],
-        "stopped_at": None,
-        "reason_codes": list(dict.fromkeys(codes)) if state == "needs_human" else [],
+        "stopped_at": stopped_at if waiting else None,
+        "reason_codes": list(dict.fromkeys(codes or ["unrecorded"])) if waiting else [],
         "failure": None,
         "outcome": {"result": outcome["result"], "at": outcome["at"]} if merged and outcome else None,
-        "merge_refusal": [],
+        "merge_refusal": refusal["codes"] if refusal and refusal["sha"] == commit and state != "merged" else [],
         "ci": result.get("ci") if result else None,
         "pr": started.get("pr") if started else None,
         "updated": updated,
     }
 
 
-def write(root, feature, action, actor, result, commit, state, reasons, merged_at):
+def save_phase(root, run, changes):
+    """Keep what the task's other records cannot show. A value of None removes it."""
+    phase = read_json(run / "phase.json") or {}
+    for name, value in changes.items():
+        if value is None:
+            phase.pop(name, None)
+        elif name == "held":
+            phase[name] = dict(value, commit=current_commit(root, run) if (run / "run.json").is_file() else None)
+        else:
+            phase[name] = value
+    if phase or (run / "phase.json").is_file():
+        write_json(run / "phase.json", phase)
+
+
+def write(root, feature, action, actor, result, commit, state, reasons, merged_at, phase):
     run = run_dir(root, feature)
     # Not any folder: the gate makes one for whatever id it is given.
     if not ((run / "spec.md").is_file() or (run / "phase.json").is_file()):
@@ -143,6 +169,8 @@ def write(root, feature, action, actor, result, commit, state, reasons, merged_a
             fcntl.flock(lock, fcntl.LOCK_EX)
         except ImportError:
             pass
+        if phase:
+            save_phase(root, run, phase)
         status = build(root, feature, state)
         before = read_json(run / "status.json")
         if isinstance(before, dict) and before.get("state") == status["state"]:
@@ -161,9 +189,10 @@ def write(root, feature, action, actor, result, commit, state, reasons, merged_a
             log.write(json.dumps(event) + "\n")
 
 
-def record(root, feature, action, actor, result="", commit=None, state=None, reasons=(), merged_at=None):
+def record(root, feature, action, actor, result="", commit=None, state=None, reasons=(), merged_at=None,
+           phase=None):
     """Add an event and rewrite the task's status. It reports its own failures and never raises."""
     try:
-        write(root, feature, action, actor, result, commit, state, reasons, merged_at)
+        write(root, feature, action, actor, result, commit, state, reasons, merged_at, phase)
     except Exception as error:
         print(f"swfactory could not update the status of {feature}: {type(error).__name__}", file=sys.stderr)

@@ -203,7 +203,66 @@ class Fields(StatusTest):
         self.build("app/auth.py")
         self.check()
         self.gate()
+        status = self.status()
+        self.assertEqual(status["stopped_at"], "review")
+        self.assertIn("protected_change", status["reason_codes"])
+        saved = json.loads((self.run_dir / "result.json").read_text())
+        del saved["codes"]  # as a result saved before there were codes
+        (self.run_dir / "result.json").write_text(json.dumps(saved))
+        self.written(agent=None)
         self.assertEqual(self.status()["reason_codes"], ["unrecorded"])
+
+    def test_rounds_exhausted_only_when_another_round_was_needed(self):
+        self.write("factory.config.json", json.dumps(dict(self.config, limits={"max_rounds": 1})))
+        self.commit("one round")
+        self.start()
+        sha = self.build()
+        self.check()
+        self.pass_all(sha)
+        self.assertEqual(self.gate()["result"], "would merge")
+        self.verdict("code", sha, "changes")
+        self.gate()
+        self.assertEqual(self.status()["reason_codes"], ["verdict_changes", "rounds_exhausted"])
+        self.assertEqual(self.status()["stopped_at"], "review")
+
+    def test_a_commit_after_the_last_round_says_the_rounds_ran_out(self):
+        self.write("factory.config.json", json.dumps(dict(self.config, limits={"max_rounds": 1})))
+        self.commit("one round")
+        self.start()
+        sha = self.build()
+        self.check()
+        self.verdict("code", sha, "changes")
+        self.build("app/later.py")
+        self.assertEqual(self.check().returncode, 2)
+        self.gate()
+        self.assertEqual(self.status()["reason_codes"], ["no_check_results", "rounds_exhausted"])
+
+    def test_an_approver_that_leaves_a_check_for_a_person_stops_at_approval(self):
+        self.start()
+        sha = self.build()
+        self.check()
+        self.pass_all(sha, ("security", "code"))
+        self.verdict("approver", sha, criteria=[{"id": "AC-1", "met": False, "person_check": "try it"}])
+        self.gate()
+        status = self.status()
+        self.assertEqual((status["stopped_at"], status["reason_codes"]), ("approval", ["person_check"]))
+
+    def test_a_gate_that_cannot_run_is_recorded_and_kept(self):
+        self.start()
+        sha = self.build()
+        self.check()
+        good = (self.run_dir / "run.json").read_text()
+        (self.run_dir / "run.json").write_text(json.dumps({"base": "0" * 40}))
+        self.assertEqual(self.script("gate.py", "001-x").returncode, 1)
+        self.written(agent=None)  # a later record keeps it
+        status = self.status()
+        self.assertEqual((status["state"], status["stopped_at"], status["reason_codes"]),
+                         ("needs_human", "gate", ["gate_error"]))
+        self.assertIn("gate_error", [event["action"] for event in self.events()])
+        (self.run_dir / "run.json").write_text(good)
+        self.assertNotEqual(self.build("app/later.py"), sha)
+        self.assertEqual(self.check().returncode, 0)
+        self.assertEqual(self.status()["reason_codes"], [])
 
 
 class TheGateDoesNotReadThem(StatusTest):
@@ -216,6 +275,11 @@ class TheGateDoesNotReadThem(StatusTest):
         (self.run_dir / "status.json").write_text(forged)
         (self.repo / ".factory" / "events.jsonl").write_text(forged + "\n")
         self.assertEqual(self.gate()["result"], "needs human")
+        self.pass_all(sha)
+        self.verdict("code", sha)  # the stricter verdict stays, so the result does too
+        for phase in ('{"held": {"code": "gate_error"}, "state": "merged"}', "not json", "[]"):
+            (self.run_dir / "phase.json").write_text(phase)
+            self.assertEqual(self.gate()["result"], "needs human", phase)
 
     def test_a_status_failure_does_not_change_an_exit_code(self):
         self.start()
@@ -271,13 +335,20 @@ class Published(StatusTest):
 
     def test_red_ci(self):
         self.publish("1", "failed", "needs_human")
+        status = self.status()
+        self.assertEqual((status["stopped_at"], status["reason_codes"]), ("ci", ["ci_failed"]))
 
     def test_a_failed_push_is_recorded(self):
         self.pass_all(self.built())
         self.git("remote", "set-url", "origin", str(self.temp / "gone.git"))
         self.assertEqual(self.script("publish.py", "001-x").returncode, 1)
         self.assertEqual(self.status()["state"], "needs_human")
-        self.assertEqual((self.events()[-1]["action"], self.events()[-1]["result"]), ("pull_request", "failed"))
+        self.script("note_spec.py", event={"cwd": str(self.repo), "tool_input":
+                                           {"file_path": str(self.run_dir / "spec.md")}})
+        status = self.status()
+        self.assertEqual((status["state"], status["stopped_at"], status["reason_codes"]),
+                         ("needs_human", "pull_request", ["pull_request_failed"]))
+        self.assertIn(("pull_request", "failed"), [(e["action"], e["result"]) for e in self.events()])
 
 
 class Checking(StatusTest):
@@ -379,7 +450,8 @@ class AgentsCannotApprove(GuardTest):
     def test_status_files_are_protected(self):
         self.start()
         for command in ("echo {} > .factory/001-x/status.json", "rm .factory/001-x/status.json",
-                        "echo {} >> .factory/events.jsonl", "tee -a .factory/events.jsonl"):
+                        "echo {} >> .factory/events.jsonl", "tee -a .factory/events.jsonl",
+                        "echo {} > .factory/001-x/phase.json"):
             self.assertBlocked("Bash", command=command)
         self.assertBlocked("Write", file_path=str(self.run_dir / "status.json"))
         self.assertAllowed("Bash", command="cat .factory/001-x/status.json")

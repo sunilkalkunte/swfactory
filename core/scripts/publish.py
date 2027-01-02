@@ -100,7 +100,8 @@ def publish(root, feature):
         return open_pull_request(root, feature, state, result)
     except (FactoryError, ValueError, OSError):
         # The error text can hold a remote URL with a token in it, so none of it is recorded.
-        record(root, feature, "pull_request", "publish", "failed", result["sha"], "needs_human")
+        record(root, feature, "pull_request", "publish", "failed", result["sha"],
+               phase={"held": {"code": "pull_request_failed", "stopped_at": "pull_request"}})
         raise
 
 
@@ -128,14 +129,20 @@ def open_pull_request(root, feature, state, result):
     opened = gh(worktree, "pr", "view", branch, "--json", "url", check=False)
     if not opened.returncode:
         write_json(run / "run.json", dict(state, pr=json.loads(opened.stdout).get("url")))
-    record(root, feature, "pull_request", "publish", "open", result["sha"], "waiting_for_ci")
+    record(root, feature, "pull_request", "publish", "open", result["sha"], "waiting_for_ci", phase={"held": None})
     result["ci"] = wait_for_ci(worktree, branch)
     pr = json.loads(gh(worktree, "pr", "view", branch, "--json", "url,headRefOid").stdout)
     result["pr"] = pr["url"]
+    late = []
     if result["ci"] != "passed":
-        result["reasons"].append(f"CI: {result['ci']}")
+        late.append(("ci_failed", f"CI: {result['ci']}"))
     if pr["headRefOid"] != result["sha"]:
-        result["reasons"].append("the pull request is not at the commit that was checked")
+        late.append(("head_mismatch", "the pull request is not at the commit that was checked"))
+    for code, reason in late:
+        result["codes"].append(code)
+        result["reasons"].append(reason)
+    if late:
+        result["stopped_at"] = "ci"
     if result["reasons"]:
         result["result"] = "needs human"
     (run / "pr-body.md").write_text(body(run, result, full), encoding="utf-8")

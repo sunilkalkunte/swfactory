@@ -15,7 +15,7 @@ from pathlib import Path
 
 from approvals import approval_problem
 from common import (BUILTIN_REVIEWERS, FactoryError, changes, escalations, git, load_config,
-                    low_risk, main_root, parse_verdict, read_json, rounds, run_dir, ui_changed, write_json)
+                    low_risk, main_root, max_rounds, parse_verdict, read_json, rounds, run_dir, ui_changed, write_json)
 from status import record
 
 
@@ -24,17 +24,20 @@ def evaluate(root, feature):
     state = read_json(run / "run.json")
     worktree = run / "worktree"
     result = {"id": feature, "result": "needs human", "sha": "", "round": 0, "reasons": [], "verdicts": {},
-              "ci": "not checked", "test": {"ready": False, "why_not": [], "preview": False, "try": []}}
+              "codes": [], "stopped_at": "gate", "ci": "not checked", "test": {"ready": False, "why_not": [], "preview": False, "try": []}}
     reasons, why_not = result["reasons"], result["test"]["why_not"]
 
-    def problem(reason, untestable=False):
-        """Every problem needs a person. Some also mean the change is not ready to be tried."""
+    def problem(code, reason, untestable=False):
+        """Every problem needs a person. Some also mean the change is not ready to be tried. The code is for the
+        status file."""
+        result["codes"].append(code)
         reasons.append(reason)
         if untestable:
             why_not.append(reason)
 
     if not state or not worktree.is_dir():
-        problem("the build was not started by checks.py", True)
+        problem("not_started", "the build was not started by checks.py", True)
+        result["stopped_at"] = "build"
         return result
     base = state["base"]
     config = load_config(root, base)
@@ -47,33 +50,39 @@ def evaluate(root, feature):
 
     invalid = approval_problem(root, feature)
     if invalid:
-        problem(invalid, True)
+        problem("approval_invalid", invalid, True)
     if git(worktree, "status", "--porcelain").strip():
-        problem("the worktree has uncommitted changes", True)
+        problem("uncommitted_changes", "the worktree has uncommitted changes", True)
     for role, tools in config.get("reviewers", {}).items():
         for tool in sorted(set(tools) - BUILTIN_REVIEWERS):
-            problem(f"the configured {role} reviewer {tool} is not available yet")
-    for reason in escalations(worktree, base, config):
-        problem(reason)
+            problem("reviewer_unavailable", f"the configured {role} reviewer {tool} is not available yet")
+    for code, reason in escalations(worktree, base, config):
+        problem(code, reason)
     builder = read_json(run / "builder.json") or {}
     if builder.get("unsure"):
-        problem("the builder was unsure; read its report")
+        problem("builder_unsure", "the builder was unsure; read its report")
     if builder.get("sha") != sha:
-        problem("no builder report was recorded for this commit")
+        problem("no_builder_report", "no builder report was recorded for this commit")
 
     done = rounds(run)
     for number, folder, _ in done[:-1]:
         for reviewer in ("security", "code", "ux", "approver"):
             if (read_json(folder / f"{reviewer}.json") or {}).get("verdict") == "escalate":
-                problem(f"the {reviewer} reviewer escalated in round {number}")
+                problem("verdict_escalate", f"the {reviewer} reviewer escalated in round {number}")
     if not done or done[-1][2]["sha"] != sha:
-        problem("there are no check results for the current commit", True)
+        problem("no_check_results", "there are no check results for the current commit", True)
+        result["stopped_at"] = "build"
+        # A commit made after the last round is refused a check, which is how the rounds run out.
+        if done and done[-1][0] >= max_rounds(config):
+            problem("rounds_exhausted", f"all {max_rounds(config)} rounds are used up")
         return result
     result["round"], folder, checks = done[-1]
     if not checks["passed"]:
         failed = ", ".join(r["name"] for r in checks["results"] if r["exit_code"])
-        problem(f"checks failed: {failed}", True)
+        problem("checks_failed", f"checks failed: {failed}", True)
 
+    # Whether another round is needed, and what did not get through this one.
+    again, held = not checks["passed"], set()
     required = ["security", "code", "approver"]
     if ui_changed(changes(worktree, base), config):
         required.insert(2, "ux")
@@ -81,27 +90,44 @@ def evaluate(root, feature):
         saved = read_json(folder / f"{reviewer}.json")
         verdict = parse_verdict_data(saved, reviewer)
         if not verdict:
-            problem(f"no {reviewer} verdict was saved for this round", True)
+            problem("verdict_missing", f"no {reviewer} verdict was saved for this round", True)
+            held.add(reviewer)
             continue
         result["verdicts"][reviewer] = verdict["verdict"]
         if verdict["sha"] != sha:
-            problem(f"the {reviewer} verdict is for an older commit", True)
+            problem("stale_verdict", f"the {reviewer} verdict is for an older commit", True)
+            held.add(reviewer)
             continue
+        blocking = any(f["severity"] == "blocking" for f in verdict["findings"])
+        again = again or blocking or verdict["verdict"] == "changes"
         if verdict["verdict"] != "pass":
-            problem(f"{reviewer} verdict is {verdict['verdict']}: {verdict['summary']}",
+            held.add(reviewer)
+            problem(f"verdict_{verdict['verdict']}", f"{reviewer} verdict is {verdict['verdict']}: {verdict['summary']}",
                     verdict["verdict"] == "changes")
-        if any(f["severity"] == "blocking" for f in verdict["findings"]):
-            problem(f"the {reviewer} verdict has a blocking finding", True)
+        if blocking:
+            held.add(reviewer)
+            problem("blocking_finding", f"the {reviewer} verdict has a blocking finding", True)
         if reviewer == "approver":
             criteria = verdict.get("criteria") or []
+            if not criteria or any(c.get("met") is not True or person_check(c) for c in criteria):
+                held.add(reviewer)
             if not criteria or not all(c.get("met") is True or person_check(c) for c in criteria):
-                problem("the approver did not confirm every acceptance criterion", True)
+                problem("criterion_unconfirmed", "the approver did not confirm every acceptance criterion", True)
             for criterion in filter(person_check, criteria):
                 name = str(criterion.get("id", ""))
                 name = name if re.fullmatch(r"AC-\d+", name) else "a criterion"
                 # The reason reaches the status file, so the approver's words stay out of it.
-                problem(f"a person has to check {name}")
+                problem("person_check", f"a person has to check {name}")
                 result["test"]["try"].append(f"{name}: {person_check(criterion)}")
+    limit = max_rounds(config)
+    if again and result["round"] >= limit:
+        problem("rounds_exhausted", f"all {limit} rounds are used up")
+    if not checks["passed"]:
+        result["stopped_at"] = "checks"
+    elif held - {"approver"}:
+        result["stopped_at"] = "review"
+    elif held:
+        result["stopped_at"] = "approval"
     result["test"]["ready"] = not why_not
     if not reasons:
         result["result"] = "would merge"
@@ -148,6 +174,7 @@ def main(argv):
     if len(argv) != 1:
         print(__doc__, file=sys.stderr)
         return 1
+    root = None
     try:
         root = main_root(".")
         result = evaluate(root, argv[0])
@@ -155,8 +182,10 @@ def main(argv):
         run.mkdir(parents=True, exist_ok=True)
         write_json(run / "result.json", result)
         (run / "result.md").write_text(report(result), encoding="utf-8")
-        record(root, argv[0], "gate", "gate", result["result"], result["sha"])
-    except (FactoryError, ValueError, KeyError) as error:
+        record(root, argv[0], "gate", "gate", result["result"], result["sha"], phase={"held": None})
+    except (FactoryError, ValueError, KeyError, OSError) as error:
+        if root:
+            record(root, argv[0], "gate_error", "gate", phase={"held": {"code": "gate_error", "stopped_at": "gate"}})
         print(f"needs human: the gate could not run: {error}", file=sys.stderr)
         return 1
     print(report(result))

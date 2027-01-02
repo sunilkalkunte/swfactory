@@ -51,18 +51,19 @@ An [example event log](examples/events.jsonl) is also given.
 | `title` | The first heading of the spec, or null |
 | `state_since` | When `state` last changed. For a version 1 file rewritten in the same state, its last write, which is approximate |
 | `max_rounds` | The round limit that applies |
-| `stopped_at` | Where a waiting or stopped task got to. Nothing sets it yet |
-| `reason_codes` | Fixed codes from [the schema](../core/status.schema.json). With `needs_human`, `unrecorded` where no code was saved, which for now is always |
+| `stopped_at` | With `needs_human`, where the task got to |
+| `reason_codes` | Fixed codes from [the schema](../core/status.schema.json). With `needs_human`, never empty: `unrecorded` for a result saved before version 2 |
 | `failure` | An agent failure or rate limit. Nothing sets it yet |
 | `outcome` | What a person said of a merged change, and when |
-| `merge_refusal` | Why the last auto-merge was refused. Nothing sets it yet |
+| `merge_refusal` | Why auto-merge last refused this commit |
 
 ## What to expect
 
 - **It shows the last recorded event.** If a person edits a spec in an editor, the status does not change until the next script or hook runs. Do not treat it as permission to do anything.
 - **A script that is stopped part way leaves the last state**, so `checking` or `waiting_for_ci` can be out of date. Compare `updated` with the time now.
 - **While the builder is fixing findings, the state stays `reviewing` or `checks_failed`** until the next checks start.
-- **If opening the pull request fails**, the state is `needs_human` with a `pull_request` event whose result is `failed`. `reasons` can then be empty: the error text is shown in the session only, as it can hold a token.
+- **If opening the pull request fails**, the state is `needs_human` with the code `pull_request_failed` and a `pull_request` event whose result is `failed`. `reasons` can be empty: the error text is shown in the session only, as it can hold a token.
+- **If the gate cannot run**, the state is `needs_human` with the code `gate_error`. Both are kept until the gate runs again, a pull request opens or a new commit is made.
 - **There is no state before the spec is written**, and none for stopped tasks yet.
 - **A merge by a person is recorded later.** The task stays `would_merge` or `needs_human` until `/swfactory:new`, a build start or `scripts/sync.py` asks GitHub. The `merge` event has the actor `person`, and its `time` is when it was recorded, not when it was merged; that is `merged_at`. It is recorded only if the pull request's head is the commit the gate decided on. A merge made without a pull request is not recorded, nor is one whose pull request changed after the review, for example with GitHub's "Update branch".
 - **A `merge` event with the result `not merged`** leaves the state `would_merge`. Its `reasons` are fixed codes; the full text is shown in the session only.

@@ -190,6 +190,9 @@ class Record(MergeTest):
         self.publish(risk="high")
         [merge] = self.merges()
         self.assertEqual((merge["result"], merge["risk"], merge["reasons"]), ("not merged", "high", ["risk"]))
+        status = json.loads((self.run_dir / "status.json").read_text())
+        self.assertEqual((status["state"], status["merge_refusal"], status["reason_codes"]),
+                         ("would_merge", ["risk"], []))
         self.assertNotIn("merged_at", merge)
 
     def test_a_request_that_does_not_merge_has_its_code(self):
