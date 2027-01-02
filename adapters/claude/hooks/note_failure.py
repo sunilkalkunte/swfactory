@@ -14,7 +14,9 @@ from status import now, record
 
 
 def only_task(root, session):
-    """The one task this session has worked on that is still under way, or None if that is not exactly one."""
+    """The one build this session has worked on that is still under way, or None if that is not exactly one.
+
+    Only builds: a session can write one spec and then draft another, and the failure belongs to neither."""
     factory = root / ".factory"
     found = set()
     for path in (factory / ".activity").glob("[!.]*/*.json"):
@@ -22,7 +24,7 @@ def only_task(root, session):
             continue
         run = factory / path.parent.name
         state = (read_json(run / "status.json") or {}).get("state")
-        if not (run / "result.json").exists() and state not in ("merged", "stopped"):
+        if (run / "run.json").exists() and not (run / "result.json").exists() and state not in ("merged", "stopped"):
             found.add(run.name)
     return found.pop() if len(found) == 1 else None
 
@@ -38,7 +40,9 @@ def note(event):
     task = None
     if role and re.fullmatch(r"[A-Za-z0-9_-]+", agent):
         task = (read_json(root / ".factory" / ".activity" / ".agents" / f"{agent}.json") or {}).get("task")
-    task = task or only_task(root, str(event.get("session_id")))
+    # A spec writer is never a build's agent, so the session's build is not its task.
+    if not task and role != "spec-writer":
+        task = only_task(root, str(event.get("session_id")))
     if not task:
         return
     code = "rate_limit" if event.get("error") == "rate_limit" else "api_error"

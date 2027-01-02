@@ -416,6 +416,17 @@ class Failures(StatusTest):
         self.fail()
         self.assertEqual(self.failed(), ("rate_limit", "session"))
 
+    def test_a_spec_waiting_for_approval_does_not_take_another_tasks_failure(self):
+        self.write(".factory/001-x/spec.md", SPEC)
+        self.written()
+        event = {"cwd": str(self.repo), "hook_event_name": "PreToolUse", "agent_type": "swfactory:spec-writer",
+                 "agent_id": "w1", "session_id": "s", "tool_name": "Write",
+                 "tool_input": {"file_path": str(self.run_dir / "spec.md")}}
+        self.script("note_activity.py", event=event)
+        self.fail("swfactory:spec-writer", agent="w2")
+        self.fail()
+        self.assertIsNone(self.failed())
+
     def test_nothing_is_recorded_where_the_task_is_not_known(self):
         self.start()
         self.call("builder")
