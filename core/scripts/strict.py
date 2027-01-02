@@ -57,7 +57,8 @@ def account(root, repo, login):
 def token(root):
     headers = gh(root, "api", "-i", "user").split("\n\n")[0]
     found = re.search(r"^x-oauth-scopes:(.*)$", headers, re.IGNORECASE | re.MULTILINE)
-    if not found:
+    # Some tokens, such as a Codespace's, send the header empty and can still change workflows.
+    if not found or not found.group(1).strip():
         return finding("token", UNKNOWN, "this kind of token does not list its permissions; it must not be able "
                                          "to change workflows")
     if "workflow" in [scope.strip() for scope in found.group(1).split(",")]:

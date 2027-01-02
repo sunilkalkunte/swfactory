@@ -373,6 +373,8 @@ So GitHub can let some changes merge unattended while the rest wait for a person
 
 Not shown: a pull request touching both owned and unowned files (the attempt hit a merge conflict), a private repository, a GitHub App, or the "approval of the latest push" rule with zero required approvals. An agent running as the person on the same machine can still use the person's own login; that is for 3c.6.
 
+A second trial ran in a Codespace opened as the second account. It held no other login and no SSH keys, its token listed only that repository, and an unapproved merge, a push to `main` and a ruleset change were refused. Its built-in token **could push a changed workflow** and sends an empty list of scopes. The merge still waits for the owner while `.github/` is owned, but a pushed workflow can use Actions secrets before anyone looks (not tried). No build has been run there yet.
+
 ### Auto-merge under strict mode
 
 - swfactory's conditions still apply: `risk: low` and the rest. GitHub adds its own: a change to an owned file waits for the owner, whatever the label says.
