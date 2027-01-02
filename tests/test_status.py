@@ -304,6 +304,18 @@ class SpecStage(StatusTest):
         self.assertEqual(self.now(), ("stopped", "spec", []))
         self.assertEqual((self.events()[-1]["action"], self.events()[-1]["actor"]), ("stopped", "person"))
         self.assertEqual(self.stage("splits"), "")
+        for command in ("drafting", "questions", "split", "close"):  # a closed task stays closed
+            self.stage(command, "001-x", code=2)
+        self.assertEqual(self.now(), ("stopped", "spec", []))
+
+    def test_a_task_with_a_spec_or_a_build_is_not_closed(self):
+        self.new()
+        self.stage("split", "001-x")
+        for name in ("spec.md", "run.json"):
+            self.write(f".factory/001-x/{name}", "{}")
+            self.stage("close", "001-x", code=2)
+            (self.run_dir / name).unlink()
+        self.stage("close", "001-x")
 
     def test_an_id_that_was_not_given_out_gets_no_status(self):
         self.stage("questions", "009-none", code=2)

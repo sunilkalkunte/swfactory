@@ -38,7 +38,8 @@ def move(root, command, feature):
     if command == "close":
         if not waits_on_split(run):
             raise FactoryError(f"{feature} is not waiting on a split, so it was not closed")
-    elif not (run / "phase.json").is_file() or (run / "spec.md").exists():
+    elif ((read_json(run / "phase.json") or {}).get("state") not in ("drafting", "needs_answers")
+          or (run / "spec.md").exists()):
         raise FactoryError(f"{feature} is not a task whose spec is being written")
     phase, action, actor, result = MOVES[command]
     record(root, feature, action, actor, result, phase=phase)
