@@ -72,6 +72,9 @@ def evaluate(root, feature):
     if not done or done[-1][2]["sha"] != sha:
         problem("no_check_results", "there are no check results for the current commit", True)
         result["stopped_at"] = "build"
+        # A commit made after the last round is refused a check, which is how the rounds run out.
+        if done and done[-1][0] >= max_rounds(config):
+            problem("rounds_exhausted", f"all {max_rounds(config)} rounds are used up")
         return result
     result["round"], folder, checks = done[-1]
     if not checks["passed"]:
@@ -106,6 +109,8 @@ def evaluate(root, feature):
             problem("blocking_finding", f"the {reviewer} verdict has a blocking finding", True)
         if reviewer == "approver":
             criteria = verdict.get("criteria") or []
+            if not criteria or any(c.get("met") is not True or person_check(c) for c in criteria):
+                held.add(reviewer)
             if not criteria or not all(c.get("met") is True or person_check(c) for c in criteria):
                 problem("criterion_unconfirmed", "the approver did not confirm every acceptance criterion", True)
             for criterion in filter(person_check, criteria):
@@ -178,7 +183,7 @@ def main(argv):
         write_json(run / "result.json", result)
         (run / "result.md").write_text(report(result), encoding="utf-8")
         record(root, argv[0], "gate", "gate", result["result"], result["sha"], phase={"held": None})
-    except (FactoryError, ValueError, KeyError) as error:
+    except (FactoryError, ValueError, KeyError, OSError) as error:
         if root:
             record(root, argv[0], "gate_error", "gate", phase={"held": {"code": "gate_error", "stopped_at": "gate"}})
         print(f"needs human: the gate could not run: {error}", file=sys.stderr)

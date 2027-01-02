@@ -225,6 +225,28 @@ class Fields(StatusTest):
         self.assertEqual(self.status()["reason_codes"], ["verdict_changes", "rounds_exhausted"])
         self.assertEqual(self.status()["stopped_at"], "review")
 
+    def test_a_commit_after_the_last_round_says_the_rounds_ran_out(self):
+        self.write("factory.config.json", json.dumps(dict(self.config, limits={"max_rounds": 1})))
+        self.commit("one round")
+        self.start()
+        sha = self.build()
+        self.check()
+        self.verdict("code", sha, "changes")
+        self.build("app/later.py")
+        self.assertEqual(self.check().returncode, 2)
+        self.gate()
+        self.assertEqual(self.status()["reason_codes"], ["no_check_results", "rounds_exhausted"])
+
+    def test_an_approver_that_leaves_a_check_for_a_person_stops_at_approval(self):
+        self.start()
+        sha = self.build()
+        self.check()
+        self.pass_all(sha, ("security", "code"))
+        self.verdict("approver", sha, criteria=[{"id": "AC-1", "met": False, "person_check": "try it"}])
+        self.gate()
+        status = self.status()
+        self.assertEqual((status["stopped_at"], status["reason_codes"]), ("approval", ["person_check"]))
+
     def test_a_gate_that_cannot_run_is_recorded_and_kept(self):
         self.start()
         sha = self.build()
@@ -253,6 +275,11 @@ class TheGateDoesNotReadThem(StatusTest):
         (self.run_dir / "status.json").write_text(forged)
         (self.repo / ".factory" / "events.jsonl").write_text(forged + "\n")
         self.assertEqual(self.gate()["result"], "needs human")
+        self.pass_all(sha)
+        self.verdict("code", sha)  # the stricter verdict stays, so the result does too
+        for phase in ('{"held": {"code": "gate_error"}, "state": "merged"}', "not json", "[]"):
+            (self.run_dir / "phase.json").write_text(phase)
+            self.assertEqual(self.gate()["result"], "needs human", phase)
 
     def test_a_status_failure_does_not_change_an_exit_code(self):
         self.start()
