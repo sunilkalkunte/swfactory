@@ -4,7 +4,6 @@ Only scripts and hooks write them, through record(). The gate never reads them. 
 output, error text or reviewers' prose, and a failure here never changes what a script decides.
 """
 import json
-import os
 import re
 import sys
 from datetime import datetime, timezone

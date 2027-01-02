@@ -10,7 +10,6 @@ the merge would be refused after the whole build. --anyway builds it for a perso
 Exit codes: 0 passed, 1 a check failed, 2 cannot go on.
 """
 import json
-import os
 import shutil
 import subprocess
 import sys

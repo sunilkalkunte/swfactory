@@ -2,7 +2,6 @@
 import base64
 import copy
 import json
-import sys
 import unittest
 
 from helpers import SCRIPTS, RepoTest

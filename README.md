@@ -66,7 +66,7 @@ Do not run it in bypass permissions mode. Its scripts and hooks run with your pe
 
 ## Status
 
-Version 0.5, built-in reviewers only ([changelog](CHANGELOG.md)). Commands and checks are detected for Python and Node; other stacks work if you give the commands and edit the CI file. It has been run on macOS. Windows is not supported.
+Version 0.5, built-in reviewers only ([changelog](CHANGELOG.md)). Commands and checks are detected for Python and Node; other stacks work if you give the commands and edit the CI file. It needs Python 3.9 or later. It is used on macOS, and CI runs its tests on Linux and macOS. Windows is not supported.
 
 On real GitHub, the generated CI file has been run for Python and npm projects, not for pnpm or yarn. Pull requests from builds, the `needs-human` label, one auto-merge and the record of merges made by hand have been run with a Python repository.
 

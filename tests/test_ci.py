@@ -6,12 +6,13 @@ from helpers import ROOT
 
 WORKFLOWS = {name: (ROOT / name).read_text()
              for name in (".github/workflows/ci.yml", "core/templates/factory-ci.yml")}
+CODEQL = (ROOT / ".github/workflows/codeql.yml").read_text()
 USES = re.compile(r"uses:\s*(\S+?)@(.*)")
 
 
 class Hardened(unittest.TestCase):
     def test_every_action_is_pinned_to_a_commit_and_says_which_version(self):
-        for name, text in WORKFLOWS.items():
+        for name, text in {**WORKFLOWS, "codeql": CODEQL}.items():
             found = USES.findall(text)
             self.assertTrue(found, name)
             for action, ref in found:
@@ -40,7 +41,9 @@ class Hardened(unittest.TestCase):
             self.assertIn("contents: read", text, name)
             self.assertIn("cancel-in-progress: true", text, name)
             # The ruleset and the merge script look for a job with this name.
-            self.assertEqual(re.findall(r"^  ([\w-]+):\n    runs-on", text, re.MULTILINE), ["checks"], name)
+            jobs = re.findall(r"^  ([\w-]+):$", text.split("\njobs:\n")[1], re.MULTILINE)
+            # The template has that job alone; this repository also tests other versions.
+            self.assertEqual(jobs, ["checks"] if "template" in name else ["checks", "compatibility"], name)
 
 
 if __name__ == "__main__":
