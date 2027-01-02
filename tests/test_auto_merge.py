@@ -26,7 +26,7 @@ case "$*" in
   "pr view"*mergeCommit*) printf '{"mergeCommit":{"oid":"%s"}}' "$(base)";;
   "pr view"*baseRefName*) answer pr "{\"state\":\"OPEN\",\"headRefOid\":\"$(head)\",\"baseRefName\":\"main\"}";;
   "pr view"*headRefOid*) printf '{"url":"u","headRefOid":"%s"}' "$(head)";;
-  "pr view"*"--json state") if [ -f "$GH_DIR/merged" ]; then echo '{"state":"MERGED"}'; else echo '{"state":"OPEN"}'; fi;;
+  "pr view"*"--json state,mergedAt") if [ -f "$GH_DIR/merged" ]; then printf '{"state":"MERGED","mergedAt":%s}' "$(answer mergedat null)"; else echo '{"state":"OPEN","mergedAt":null}'; fi;;
   "pr view"*) test -f "$GH_DIR/created" && echo '{"url":"u"}';;
   "pr merge"*)
     test -f "$GH_DIR/refuse" && exit 1
@@ -101,6 +101,31 @@ class Merges(MergeTest):
         self.assertEqual(self.state(), "merged")
         self.assertIn("already merged", self.script("publish.py", "001-x").stderr)
 
+    def merge_times(self):
+        """(merged_at in run.json, merged_at in the merge event)."""
+        lines = (self.run_dir.parent / "events.jsonl").read_text().splitlines()
+        event = [e for e in map(json.loads, lines) if e["action"] == "merge"][-1]
+        self.assertEqual(problems(event, EVENT), [])
+        merged = json.loads((self.run_dir / "run.json").read_text()).get("merged") or {}
+        return merged.get("merged_at"), event.get("merged_at")
+
+    def test_when_github_merged_it_is_kept(self):
+        self.says("mergedat", '"2026-03-04T05:06:07Z"')
+        self.publish()
+        self.assertEqual(self.merge_times(), ("2026-03-04T05:06:07+00:00",) * 2)
+
+    def test_no_merge_time_leaves_the_field_out(self):
+        self.publish()
+        self.assertEqual(self.merge_times(), (None, None))
+        self.assertNotIn("merged_at", (self.run_dir / "run.json").read_text())
+        self.assertNotIn("merged_at", (self.run_dir.parent / "events.jsonl").read_text())
+
+    def test_the_merge_time_is_kept_when_what_was_merged_cannot_be_read(self):
+        self.says("mergedat", '"2026-03-04T05:06:07Z"')
+        self.git("config", "remote.origin.uploadpack", "false")  # pushes work, the fetch after the merge does not
+        self.assertIn("was not updated", self.publish().stdout)
+        self.assertEqual(self.merge_times(), ("2026-03-04T05:06:07+00:00",) * 2)
+
     def test_local_changes_are_left_alone(self):
         self.write("app/main.py", "VALUE = 'mine'\n")
         before = self.git("rev-parse", "main")
@@ -163,6 +188,7 @@ class Record(MergeTest):
         self.publish(risk="high")
         [merge] = self.merges()
         self.assertEqual((merge["result"], merge["risk"], merge["reasons"]), ("not merged", "high", ["risk"]))
+        self.assertNotIn("merged_at", merge)
 
     def test_a_request_that_does_not_merge_has_its_code(self):
         for name, answer, code in (("pr", '{"state":"CLOSED","headRefOid":"0","baseRefName":"main"}', "pull_request"),
@@ -357,6 +383,16 @@ class HandMerges(MergeTest):
         self.assertEqual(self.merges().count(("person", "merged")), 1)
         self.assertEqual(self.git("rev-parse", "main"), main)  # no branch is moved
         self.assertFalse((self.github / "merged").exists())
+
+    def test_when_a_person_merged_it_is_kept(self):
+        self.merged_by_hand()
+        self.says("now", json.dumps(dict(json.loads((self.github / "now").read_text()),
+                                         mergedAt="2026-03-04T05:06:07Z")))
+        self.script("sync.py")
+        event = json.loads((self.repo / ".factory" / "events.jsonl").read_text().splitlines()[-1])
+        self.assertEqual(problems(event, EVENT), [])
+        self.assertEqual((self.merged()["merged_at"], event["merged_at"]), ("2026-03-04T05:06:07+00:00",) * 2)
+        self.assertNotEqual(event["time"], event["merged_at"])
 
     def test_who_approved_the_merged_commit_is_kept(self):
         self.merged_by_hand()

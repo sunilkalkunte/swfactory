@@ -16,6 +16,8 @@
     "action": { "enum": ["spec_written", "approval", "build_started", "checks_started", "checks_finished", "verdict",
                          "gate", "pull_request", "ci", "merge", "outcome"] },
     "result": { "type": "string" },
+    "merged_at": { "type": "string",
+                   "description": "On merge events: when GitHub says the pull request was merged. Left out if it gave no time" },
     "risk": { "enum": ["low", "high", null], "description": "On merge events" },
     "changed_lines": { "type": ["integer", "null"], "minimum": 0,
                        "description": "On merge events. Production code only, so a change to tests or docs is 0" },

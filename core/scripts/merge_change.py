@@ -16,7 +16,7 @@ import subprocess
 from common import FactoryError, git, load_config, low_risk, read_json, run_dir, write_json
 from gate import evaluate
 from init import ruleset
-from status import record
+from status import github_time, record
 
 
 def gh(cwd, *args):
@@ -89,10 +89,12 @@ def update_local(root, branch, commit):
     return f"your local {branch} is up to date"
 
 
-def after_merge(root, feature, state, sha):
+def after_merge(root, feature, state, sha, merged_at):
     """What was merged, and whether it is what was reviewed. A failure here does not undo the merge."""
     run = run_dir(root, feature)
     merged = {"sha": sha, "commit": None, "identical": False, "by": "auto"}
+    if merged_at:
+        merged["merged_at"] = merged_at
     write_json(run / "run.json", dict(state, merged=merged))
     branch = state["base_branch"]
     try:
@@ -120,7 +122,7 @@ def merge(root, feature, sha):
                 gh(run / "worktree", "pr", "merge", f"factory/{feature}", "--squash", "--match-head-commit", sha)
             except FactoryError as error:
                 failed = error  # GitHub can merge and still report a failure, so ask what it holds
-            done = json.loads(gh(run / "worktree", "pr", "view", f"factory/{feature}", "--json", "state"))
+            done = json.loads(gh(run / "worktree", "pr", "view", f"factory/{feature}", "--json", "state,mergedAt"))
             if done["state"] != "MERGED":
                 if failed and blocked(run / "worktree", feature):
                     found = [("github_rules", "GitHub's rules did not allow the merge; most likely it is waiting "
@@ -133,6 +135,7 @@ def merge(root, feature, sha):
     if found:
         record(root, feature, "merge", "publish", "not merged", sha, reasons=[code for code, _ in found])
         return False, "Not merged automatically; a person merges it:\n" + "\n".join(f"- {r}" for _, r in found)
-    message = after_merge(root, feature, state, sha)
-    record(root, feature, "merge", "publish", "merged", sha)
+    merged_at = github_time(done.get("mergedAt"))
+    message = after_merge(root, feature, state, sha, merged_at)
+    record(root, feature, "merge", "publish", "merged", sha, merged_at=merged_at)
     return True, message
