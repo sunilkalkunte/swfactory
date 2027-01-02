@@ -363,6 +363,20 @@ class Steps(StatusTest):
         self.gate()
         self.assertEqual(self.status()["state"], "would_merge")
 
+    def test_a_gate_that_cannot_run_is_not_hidden_by_the_approver(self):
+        self.start()
+        self.build()
+        self.check()
+        self.call("approver")
+        good = (self.run_dir / "run.json").read_text()
+        (self.run_dir / "run.json").write_text(json.dumps({"base": "0" * 40}))
+        self.assertEqual(self.script("gate.py", "001-x").returncode, 1)
+        status = self.status()
+        self.assertEqual((status["state"], status["reason_codes"]), ("needs_human", ["gate_error"]))
+        (self.run_dir / "run.json").write_text(good)
+        self.call("approver")
+        self.assertEqual(self.status()["state"], "approving")
+
     def test_a_task_that_was_not_started_is_left_alone(self):
         self.write(".factory/001-x/spec.md", SPEC)
         self.call("builder")

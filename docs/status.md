@@ -29,7 +29,7 @@ Both carry a `version`, now `2`. It changes if a field or a fixed value is added
 | `needs_answers` | The spec writer asked questions, or proposed splitting the feature | [example](examples/status/needs_answers.json) |
 | `awaiting_approval` | The spec is written and no valid approval exists | [example](examples/status/awaiting_approval.json) |
 | `approved` | A person approved the spec; the build has not started | [example](examples/status/approved.json) |
-| `building` | The worktree exists and no commit has been checked | [example](examples/status/building.json) |
+| `building` | The builder is at work: before the first check, or fixing findings | [example](examples/status/building.json) |
 | `checking` | The checks are running | [example](examples/status/checking.json) |
 | `checks_failed` | The last checked commit failed a check | [example](examples/status/checks_failed.json) |
 | `reviewing` | The checks passed; the gate has not decided | [example](examples/status/reviewing.json) |
@@ -70,7 +70,7 @@ An [example event log](examples/events.jsonl) is also given.
 - **`merge` events carry `risk` and `changed_lines`.** The lines are production code only, so a change to tests or docs shows 0.
 - **`merged_at` is when GitHub says the pull request was merged**, on a `merge` event for a merge, by auto-merge or by a person, and in `run.json`. `time` is still when the event was written. It is left out if GitHub gave no merge time, and in records made before 0.7.0.
 - **An `outcome` event** says how a merged change turned out: `fine`, `fix` or `reverted`, as a person typed with `/swfactory:outcome`. A later one replaces an earlier one.
-- **The builder has no event of its own.** `checks_started` names the commit it made.
+- **The builder has one event, `fix_round_started`**, and none for the first round. `checks_started` names the commit it made.
 - **`model` is the model the config asks for.** Claude Code does not tell a hook which model ran.
 - **No check output, error text or reviewers' prose.** `reasons` can name files and field names. Read the verdict files for the findings.
 - **They are not proof.** A script an agent writes could change them.
