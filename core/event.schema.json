@@ -21,6 +21,6 @@
                        "description": "On merge events. Production code only, so a change to tests or docs is 0" },
     "reasons": { "type": "array", "description": "On merge events: why swfactory did not merge",
                  "items": { "enum": ["not_opted_in", "gate", "risk", "ci", "pull_request", "base_moved", "ruleset",
-                                     "could_not_check", "not_finished"] } }
+                                     "could_not_check", "not_finished", "github_rules"] } }
   }
 }

@@ -12,12 +12,13 @@ import os
 import subprocess
 import sys
 
+from approvals import github_approvals
 from common import FactoryError, main_root, read_json, write_json
 from merge_change import tree
 from status import record
 
 
-FIELDS = "state,headRefOid,baseRefName,mergeCommit"
+FIELDS = "state,headRefOid,baseRefName,mergeCommit,number"
 
 
 def gh(root, *args):
@@ -26,6 +27,17 @@ def gh(root, *args):
     if done.returncode:
         raise FactoryError(f"gh pr {args[0]} failed")
     return json.loads(done.stdout)
+
+
+def approved_by(root, number, sha):
+    """Who approved the merged commit on GitHub, or None if that could not be read."""
+    try:
+        done = subprocess.run(["gh", "api", f"repos/{{owner}}/{{repo}}/pulls/{int(number)}/reviews?per_page=100"],
+                              cwd=root, capture_output=True, text=True, timeout=30,
+                              env=dict(os.environ, GH_PROMPT_DISABLED="1"))
+        return None if done.returncode else github_approvals(json.loads(done.stdout), sha)
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
+        return None
 
 
 def fetch(root, branch):
@@ -52,7 +64,11 @@ def refresh_task(root, run, state, sha):
     commit = reviewed[0]["mergeCommit"]["oid"]
     fetch(root, state["base_branch"])
     identical = tree(root, commit) == tree(root, sha)
-    write_json(run / "run.json", dict(state, merged={"sha": sha, "commit": commit, "identical": identical, "by": "person"}))
+    merged = {"sha": sha, "commit": commit, "identical": identical, "by": "person"}
+    approvals = approved_by(root, reviewed[0].get("number"), sha)
+    if approvals is not None:
+        merged["approved_by"] = approvals
+    write_json(run / "run.json", dict(state, merged=merged))
     record(root, feature, "merge", "person", "merged", sha)
     return f"{feature}: recorded as merged"
 

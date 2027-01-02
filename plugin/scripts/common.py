@@ -238,22 +238,6 @@ def open_questions(text):
     return bool(found) and body not in ("", "none")
 
 
-def approval_problem(root, feature):
-    run = run_dir(root, feature)
-    try:
-        spec = (run / "spec.md").read_text(encoding="utf-8")
-    except OSError:
-        return f"{feature} has no spec"
-    record = read_json(run / "approval.json")
-    if spec_status(spec) != "approved":
-        return f"the spec is not approved. Run /swfactory:approve {feature}"
-    if not record:
-        return f"no approval was recorded. Run /swfactory:approve {feature}"
-    if record.get("hash") != spec_hash(spec):
-        return f"the spec changed after it was approved. Run /swfactory:approve {feature}"
-    return None
-
-
 def rounds(run):
     """(number, folder, checks) for every round that has check results, oldest first."""
     found = []

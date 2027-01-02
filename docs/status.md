@@ -34,7 +34,7 @@ Both carry a `version`, now `1`. It changes if a field changes meaning or goes; 
 | `waiting_for_ci` | The pull request is open and CI is running | [example](examples/status/waiting_for_ci.json) |
 | `would_merge` | The gate says it would merge. A person merges it, or auto-merge tries to | [example](examples/status/would_merge.json) |
 | `needs_human` | A person must decide; `reasons` says why | [example](examples/status/needs_human.json) |
-| `merged` | The pull request was merged, by auto-merge or by a person | [example](examples/status/merged.json) |
+| `merged` | The pull request was merged, by auto-merge or by a person. For a person's merge, `run.json` keeps who approved that commit on GitHub, when it could be read | [example](examples/status/merged.json) |
 
 An [example event log](examples/events.jsonl) is also given.
 

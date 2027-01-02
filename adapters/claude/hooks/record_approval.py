@@ -6,9 +6,9 @@ It refuses, and stops the command, in a session that another Claude Code session
 import json
 import os
 import sys
-from datetime import datetime, timezone
 
-from common import FactoryError, ancestor_names, main_root, open_questions, run_dir, spec_hash, write_json
+from approvals import record_spec_approval
+from common import FactoryError, ancestor_names, main_root, open_questions, run_dir
 from status import record as record_status
 
 
@@ -34,9 +34,7 @@ def record(event, ancestors=ancestor_names):
     if sum(os.path.basename(name) == "claude" for name in ancestors()) > 1:
         record_status(root, words[0], "approval", "session", "refused")
         raise NestedSession("an agent may not approve a spec; this session was started by another claude")
-    target = run / "approval.json"
-    write_json(target, {"id": words[0], "hash": spec_hash(text),
-                        "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    target = record_spec_approval(root, words[0], text)
     record_status(root, words[0], "approval", "person", "recorded")
     return target
 
