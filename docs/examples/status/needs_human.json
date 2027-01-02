@@ -1,9 +1,12 @@
 {
-  "version": 1,
+  "version": 2,
   "id": "001-x",
+  "title": "X",
   "state": "needs_human",
+  "state_since": "2026-01-15T10:00:00+00:00",
   "risk": "low",
   "round": 3,
+  "max_rounds": 3,
   "branch": "factory/001-x",
   "commit": "dddddddddddddddddddddddddddddddddddddddd",
   "checks": [
@@ -37,6 +40,13 @@
   "reasons": [
     "touches authentication: app/auth.py"
   ],
+  "stopped_at": "gate",
+  "reason_codes": [
+    "protected_change"
+  ],
+  "failure": null,
+  "outcome": null,
+  "merge_refusal": [],
   "ci": "not checked",
   "pr": null,
   "updated": "2026-01-15T10:00:00+00:00"
