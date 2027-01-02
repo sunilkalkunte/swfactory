@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- Spec approvals also record who approved, by git's `user.name`, and the commit you were on. Older approvals still count.
+- For a pull request you merge yourself, the record keeps who approved that commit on GitHub.
+- An auto-merge that GitHub's rules block is logged as `github_rules`, not as `could_not_check`.
+- `init` asks which models the agents use.
+- [SECURITY.md](SECURITY.md#what-holds-each-claim) says what holds each claim.
+
 ## 0.5.1
 
 - `/swfactory:strict` now says "could not check" for a token that lists no permissions. It said "in place" for a Codespace token, which can change workflows.

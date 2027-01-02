@@ -55,6 +55,8 @@ The security reviewer is also told to escalate personal data, which may catch so
 
 ## What the gate does not guarantee
 
+[SECURITY.md](SECURITY.md#what-holds-each-claim) says for each claim whether GitHub enforces it, a local safety net catches mistakes, or nothing does.
+
 - **That the change is correct or safe.** The reviewers are language models reading code. They miss things.
 - **That anything on GitHub enforces the reviews.** GitHub can require the CI check. It cannot verify that the AI reviews happened.
 - **That an auto-merged change was reviewed.** The reviews and your approval are files on your machine, which an agent with a shell could forge. CI and the ruleset are the only checks outside it.
@@ -66,7 +68,7 @@ Do not run it in bypass permissions mode. Its scripts and hooks run with your pe
 
 ## Status
 
-Version 0.5, built-in reviewers only ([changelog](CHANGELOG.md)). Commands and checks are detected for Python and Node; other stacks work if you give the commands and edit the CI file. It needs Python 3.9 or later. It is used on macOS, and CI runs its tests on Linux and macOS. Windows is not supported.
+Version 0.6, built-in reviewers only ([changelog](CHANGELOG.md)). Commands and checks are detected for Python and Node; other stacks work if you give the commands and edit the CI file. It needs Python 3.9 or later. It is used on macOS, and CI runs its tests on Linux and macOS. Windows is not supported.
 
 On real GitHub, the generated CI file has been run for Python and npm projects, not for pnpm or yarn. Pull requests from builds, the `needs-human` label, one auto-merge and the record of merges made by hand have been run with a Python repository.
 

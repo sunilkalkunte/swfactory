@@ -8,6 +8,35 @@ Use **Report a vulnerability** on the repository's Security tab. If it is not th
 
 The guard and the approval block are a safety net against an agent's mistakes. They are **not a security barrier**: an agent that sets out to get round them can. Treat anything an agent can do with your credentials as something it could do.
 
+## What holds each claim
+
+- **GitHub**: refused by GitHub itself. It holds only with [strict mode](docs/strict-mode.md): a separate agent account, the ruleset and code owners set up as described, and your own login out of the agent's reach. It was tried on a public repository.
+- **Safety net**: a hook or script on the agent's machine. It catches mistakes; an agent that sets out to get round it can.
+- **Not enforced**: nothing stops it.
+
+| Claim or attempt | Held by | Shown by |
+| --- | --- | --- |
+| An agent cannot push to the default branch | GitHub. Otherwise a safety net | By hand; `test_hooks.py::test_push_to_main_and_merges_are_blocked` |
+| A change to an owned file cannot merge without your review of that commit | GitHub | By hand |
+| An agent cannot approve its own pull request | GitHub | By hand |
+| An agent cannot change the branch rules | GitHub. Otherwise a safety net | By hand; `test_hooks.py::test_merging_and_rule_changes_are_blocked` |
+| An agent cannot change the CI workflow | GitHub, with a classic token without `workflow`. **Not enforced with a Codespace's token** | By hand |
+| MCP tools cannot merge or change rules | Safety net, by tool name | `test_hooks.py::test_writes_to_a_protected_branch_are_blocked` |
+| A script, a built-up command, a git alias or a direct API call | Not enforced locally; GitHub stops the merge and the rule change | By hand in part: a direct API call |
+| A repository without `factory.config.json` | Not enforced: the plugin is off there on purpose | `test_hooks.py::test_off_without_a_config` |
+| A build uses the spec as you approved it | Safety net | `test_approvals.py::test_a_changed_spec_needs_approving_again` |
+| Only a person approves a spec | Safety net. A script can forge the record | `test_status.py::test_a_session_started_by_claude_cannot_approve`, `test_approvals.py::test_a_forged_file_is_not_told_apart` |
+| Who approved the merged commit | Read from GitHub and recorded; nothing is decided by it | `test_approvals.py::test_only_an_approval_of_the_exact_commit_counts` |
+| Reviews happened, on the commit being merged | Safety net. The verdicts are local files | `test_gate.py::test_new_commit_voids_old_verdicts` |
+| Risky changes go to a person | Safety net, found by path and pattern. Under strict mode GitHub decides by which files changed | `test_gate.py::test_auth_file_escalates` |
+| Failed checks do not merge | GitHub, through the required `checks` job | `test_auto_merge.py::test_a_checks_job_that_did_not_pass` |
+| Auto-merge takes only `risk: low` changes that passed | Safety net: it trusts local records | `test_auto_merge.py::test_high_risk` |
+| The test link does not harm your machine | Not enforced: it is not a sandbox | Stated below |
+| The desktop app and IDE extensions | Not tried | |
+| Code or repository text that steers the agents | Not enforced. Isolation limits the damage, not the steering | Stated below |
+
+"By hand" means tried on a throwaway repository, as the [plan](PLAN.md#what-3c1-showed) records, not run by the tests.
+
 ## What the guard cannot stop
 
 The guard reads the text of a command and the script files it names.
