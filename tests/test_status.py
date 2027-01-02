@@ -265,6 +265,51 @@ class Fields(StatusTest):
         self.assertEqual(self.status()["reason_codes"], [])
 
 
+class SpecStage(StatusTest):
+    def stage(self, *args, code=0):
+        done = self.script("spec_stage.py", *args)
+        self.assertEqual(done.returncode, code, done.stderr)
+        return done.stdout.strip()
+
+    def new(self):
+        self.assertEqual(self.script("new_id.py", "x").stdout.strip(), "001-x")
+
+    def now(self):
+        status = self.status()
+        return status["state"], status["stopped_at"], status["reason_codes"]
+
+    def test_from_the_id_to_the_spec(self):
+        self.new()
+        self.assertEqual(self.now(), ("drafting", None, []))
+        self.stage("questions", "001-x")
+        self.assertEqual(self.now(), ("needs_answers", "spec", ["questions"]))
+        self.stage("drafting", "001-x")
+        self.assertEqual(self.now(), ("drafting", None, []))
+        self.write(".factory/001-x/spec.md", SPEC)
+        self.written()
+        self.assertEqual(self.now(), ("awaiting_approval", None, []))
+        self.stage("questions", "001-x", code=2)
+        self.assertEqual([e["action"] for e in self.events()],
+                         ["draft_started", "answers_needed", "draft_started", "spec_written"])
+
+    def test_a_split_is_closed_only_while_it_waits(self):
+        self.new()
+        self.stage("close", "001-x", code=2)  # still drafting
+        self.stage("questions", "001-x")
+        self.stage("close", "001-x", code=2)  # waiting, but not on a split
+        self.stage("split", "001-x")
+        self.assertEqual(self.now(), ("needs_answers", "spec", ["split"]))
+        self.assertEqual(self.stage("splits"), "001-x")
+        self.stage("close", "001-x")
+        self.assertEqual(self.now(), ("stopped", "spec", []))
+        self.assertEqual((self.events()[-1]["action"], self.events()[-1]["actor"]), ("stopped", "person"))
+        self.assertEqual(self.stage("splits"), "")
+
+    def test_an_id_that_was_not_given_out_gets_no_status(self):
+        self.stage("questions", "009-none", code=2)
+        self.assertFalse((self.repo / ".factory" / "009-none").exists())
+
+
 class TheGateDoesNotReadThem(StatusTest):
     def test_forged_or_broken_files_change_nothing(self):
         self.start()
