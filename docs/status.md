@@ -61,7 +61,6 @@ An [example event log](examples/events.jsonl) is also given.
 
 - **`failure` can miss things.** An agent that fails before any tool call of its own names a task, and a failure of the main session, are recorded only if that session has worked on exactly one build still under way. A failure while drafting is not recorded unless that spec writer had already written to its spec. It was tried with a model that does not exist, not with a real rate limit. Nothing sets `agent_failed` yet.
 - **`failure` can outlast the problem.** A builder resumed in the first round records nothing, so it stays until the checks start, and a rerun reviewer clears it only with its verdict. Compare `failure.at` with `updated` in the activity file.
-
 - **It shows the last recorded event.** If a person edits a spec in an editor, the status does not change until the next script or hook runs. Do not treat it as permission to do anything.
 - **A script that is stopped part way leaves the last state**, so `checking` or `waiting_for_ci` can be out of date. Compare `updated` with the time now.
 - **A fix round or the approver shows from its first tool call that names the task**, so for a moment after it starts the state is still the one before.

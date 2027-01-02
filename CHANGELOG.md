@@ -2,8 +2,12 @@
 
 ## 0.8.0
 
-- `status.json` and events are version 2. A reader of version 1 must be updated first: there are new states, fields, actions and reason codes.
+- `status.json` and events are version 2. **Update anything that reads version 1 first:** there are new states, fields, actions, reason codes and the actor `builder`. Old event lines stay version 1.
+- New states: `drafting`, `needs_answers`, `approving` and `stopped`. `building` now also shows during a fix round.
 - `status.json` adds `title`, `state_since`, `max_rounds`, `stopped_at`, `reason_codes`, `failure`, `outcome` and `merge_refusal`.
+- A gate that cannot run, and a pull request that fails to open, now show `needs_human` and stay that way.
+- `failure` records an API error that stopped an agent or the session. It can miss some; [docs/status.md](docs/status.md) says which.
+- A spec that was split can be closed: `/swfactory:new` asks when you start one of its features. There is no command yet that stops a build.
 
 ## 0.7.1
 

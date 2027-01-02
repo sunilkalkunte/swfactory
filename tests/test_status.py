@@ -49,6 +49,8 @@ class StatusTest(RepoTest):
     def status(self):
         status = json.loads((self.run_dir / "status.json").read_text())
         self.assertEqual(problems(status, STATUS), [])
+        if status["state"] in ("needs_human", "needs_answers"):
+            self.assertTrue(status["reason_codes"], status)
         return status
 
     def events(self):
@@ -183,6 +185,17 @@ class Fields(StatusTest):
         self.approve()
         self.written(agent=None)
         self.assertNotEqual(self.status()["state_since"], old)
+
+    def test_state_since_stays_when_only_other_fields_change(self):
+        self.start()
+        sha = self.build()
+        self.check()
+        old = "2020-01-01T00:00:00+00:00"
+        (self.run_dir / "status.json").write_text(json.dumps(dict(self.status(), state_since=old)))
+        self.verdict("code", sha)
+        status = self.status()
+        self.assertEqual((status["state"], status["state_since"]), ("reviewing", old))
+        self.assertIn("code", status["verdicts"])
 
     def test_a_version_1_file_keeps_its_last_write_as_state_since(self):
         self.write(".factory/001-x/spec.md", SPEC)
@@ -450,6 +463,15 @@ class TheGateDoesNotReadThem(StatusTest):
         for phase in ('{"held": {"code": "gate_error"}, "state": "merged"}', "not json", "[]"):
             (self.run_dir / "phase.json").write_text(phase)
             self.assertEqual(self.gate()["result"], "needs human", phase)
+
+    def test_missing_files_change_nothing(self):
+        self.start()
+        sha = self.build()
+        self.check()
+        self.pass_all(sha)
+        (self.run_dir / "status.json").unlink()
+        (self.repo / ".factory" / "events.jsonl").unlink()
+        self.assertEqual(self.gate()["result"], "would merge")
 
     def test_a_status_failure_does_not_change_an_exit_code(self):
         self.start()
