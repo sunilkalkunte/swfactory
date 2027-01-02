@@ -31,7 +31,16 @@ UNMARKS = re.compile(r"(\bunset\b|\s-u)\s+CLAUDE(CODE|_CODE_SESSION_ID)\b|\bCLAU
 # Run by Claude Code itself. An agent running one could make up an approval or a verdict.
 HOOKS = {"record_approval.py", "save_verdict.py", "note_spec.py", "note_activity.py", "record_outcome.py",
          "run_hook.sh"}
-HOOK_IMPORTS = re.compile(r"\b(record_approval|save_verdict|note_spec|note_activity|record_outcome)\b")
+HOOK_NAMES = r"\b(record_approval|save_verdict|note_spec|note_activity|record_outcome)\b"
+# Inline code that only names a hook, such as an edit to a document, is let through.
+HOOK_NAMED = re.compile(HOOK_NAMES)
+# A parenthesised import can run over several lines.
+HOOK_IMPORTED = re.compile(rf"\b(import|from)\b([^\n;(]*\([^)]*|[^\n;]*){HOOK_NAMES}")
+# A hook's source read by the shell into the code, as in $(cat file) or $(<file).
+HOOK_SUBSTITUTED = re.compile(rf"(\$\(|`)\s*(<|(cat|head|tail|sed|awk)\b)[^)`]*{HOOK_NAMES}")
+# Ways for inline code to run or load another file.
+LAUNCHES = re.compile(r"\b(\w*subprocess\w*|child_process|system|popen|pty|exec\w*|spawn\w*|posix_spawn\w*|eval|runpy|run_path"
+                      r"|run_module|import_module|__import__|spec_from_file_location|SourceFileLoader|require)\b")
 # Merges a pull request. Only publish.py calls it, after checking every condition.
 MERGE_SCRIPT = "merge_change.py"
 APPROVE = re.compile(r"(?<![\w.-])/(swfactory:)?(approve|outcome)(?![\w/.-])")
@@ -183,7 +192,8 @@ def pushes_to_main(after_git, cwd, branches):
 
 def bash_problem(command, cwd, branches, whole=None):
     whole = whole or command  # an approve command may be piped in from another part
-    if INLINE_CODE.search(command) and HOOK_IMPORTS.search(command):
+    if INLINE_CODE.search(command) and (HOOK_IMPORTED.search(command) or HOOK_SUBSTITUTED.search(command)
+                                        or HOOK_NAMED.search(command) and LAUNCHES.search(command)):
         return "agents may not run the factory's hooks"
     if UNMARKS.search(command):
         return "agents may not hide that they are agents"
