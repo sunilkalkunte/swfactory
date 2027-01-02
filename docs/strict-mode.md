@@ -4,7 +4,7 @@ swfactory's hooks and records are a safety net: an agent using your login can me
 
 It is optional. It was tried on a public repository; a private one may need a paid GitHub plan.
 
-**It does nothing while the agent can reach your login.** An agent running as you on your computer can read your keychain, SSH keys and saved tokens. Run agents somewhere those are not, such as a separate user account, virtual machine or container. swfactory has not yet run a build in one; see [In a Codespace](#in-a-codespace) for what has been tried.
+**It does nothing while the agent can reach your login.** An agent running as you on your computer can read your keychain, SSH keys and saved tokens. Run agents somewhere those are not, such as a separate user account, virtual machine or container. The one place swfactory has tried is [a Codespace](#in-a-codespace).
 
 ## Set it up
 
@@ -30,7 +30,21 @@ Push changes under `.github/workflows/`, including the file `/swfactory:init` wr
 
 ## In a Codespace
 
-A Codespace opened as the agent account was tried on the boundary alone, without building anything in it. It held no other login, and GitHub still refused an unapproved merge. **Its built-in token could push a changed workflow**, although it lists no permissions. A workflow pushed to a branch can run commands in GitHub Actions before you review it, so treat the repository's Actions secrets as within the agent's reach.
+A Codespace opened as the agent account keeps your login away from the agent. One small build was run this way on a public test repository, through to a pull request that waited for the owner.
+
+1. Set up the repository first, as yourself: `/swfactory:init`, and push its files. The agent account cannot push to `main`.
+2. In a private browser window signed in as the **agent account**, create a Codespace from the repository. One opened as yourself carries your rights. Stay in the browser: desktop VS Code can share your computer's logins with it.
+3. In its terminal, set `git config --global user.name` and `user.email` to the agent account, install `gitleaks` and Claude Code, then add and install swfactory as in the [quickstart](quickstart.md).
+4. On your own computer, run `claude setup-token`. In the Codespace, put it in `CLAUDE_CODE_OAUTH_TOKEN` at a hidden prompt: `read -rsp "Claude token: " CLAUDE_CODE_OAUTH_TOKEN; export CLAUDE_CODE_OAUTH_TOKEN`. That token cannot fetch your claude.ai connectors, unlike a full login.
+5. Build, then review and merge the pull request as yourself, in your own browser.
+
+Know these before you rely on it:
+
+- The agent can read the Claude token and use it. It lasts a year unless you revoke it.
+- **The Codespace's built-in token can push a changed workflow**, although it lists no permissions. A workflow pushed to a branch can run commands in GitHub Actions before you review it, so treat the repository's Actions secrets as within the agent's reach. `/swfactory:strict` reports the token as "could not check".
+- `.factory/` is not in git: deleting the Codespace loses the records of its builds.
+- Test links through port forwarding and auto-merge have not been tried in a Codespace.
+- Only sessions inside it are held back. A session on your own computer still has your login.
 
 ## Check it
 
