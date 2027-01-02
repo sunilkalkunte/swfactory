@@ -12,7 +12,7 @@ swfactory is an independent project for Claude Code. It is not made or endorsed 
 
 It runs a repository's code and commands on your machine with your permissions, without a sandbox. Do not use it on code or requirements from someone you do not trust.
 
-Start with the [quickstart](docs/quickstart.md). A user interface can follow a task through [status files, an event log and a record of what each agent is doing](docs/status.md).
+Start with the [quickstart](docs/quickstart.md), or look at [a sample run](docs/sample-run.md). A user interface can follow a task through [status files, an event log and a record of what each agent is doing](docs/status.md).
 
 ## Models
 
@@ -78,7 +78,7 @@ For Node, only npm has been tried, not pnpm or yarn. Checks run in a worktree in
 
 ## Working on it
 
-`plugin/` is generated from `core/` and `adapters/claude/`. Edit those, then run `python3 build.py` and `python3 -m unittest discover -s tests`. The design is in [PLAN.md](PLAN.md), and [releasing](docs/releasing.md) says how a version goes out.
+`plugin/` is generated from `core/` and `adapters/claude/`. Edit those, then run `python3 build.py` and `python3 -m unittest discover -s tests`. The design is in [PLAN.md](PLAN.md), and [releasing](docs/releasing.md) says how a version goes out. See [contributing](CONTRIBUTING.md) and [support](SUPPORT.md).
 
 ## Licence
 

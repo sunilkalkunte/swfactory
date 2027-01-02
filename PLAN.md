@@ -318,7 +318,15 @@ Each part is one pull request.
 | 3b.11 Python 3.9 and macOS (done) | `ci.yml`, `README.md` | 3.9 is stated as the minimum; separate jobs for it and for macOS pass | Medium | 3b.2 |
 | 3b.12 Choose models (done) | `init.py`, `init` skill, `README.md` | `init` asks and explains the effect on usage; a test for each answer | Low | |
 | 3b.13 Code scanning, lint and types (done) | CodeQL, Dependabot, lint and type config | All pass, with no reformatting; scanning is a job of its own | Medium | |
-| 3b.14 Community files and a sample run | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, issue and pull request templates, `CODEOWNERS`, `.gitattributes`, `.editorconfig`, `.pre-commit-config.yaml`, `.gitleaks.toml` | Each exists or is deferred on purpose | Low | |
+| 3b.14 Community files and a sample run ([done](#left-out-of-3b14)) | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, issue and pull request templates, `CODEOWNERS`, `.gitattributes`, `.editorconfig`, `.pre-commit-config.yaml`, `.gitleaks.toml` | Each exists or is deferred on purpose | Low | |
+
+### Left out of 3b.14
+
+- `CODE_OF_CONDUCT.md`: it needs a contact for reports that can be public. Add it when there is one, and before outside contributors.
+- `.gitleaks.toml`: the default rules are wanted as they are.
+- `.pre-commit-config.yaml`: CI runs the same checks.
+
+`CODEOWNERS` has no effect until the ruleset requires review from code owners, which it does not while the owner opens the pull requests.
 
 ### Repository settings, changed by the maintainer
 
