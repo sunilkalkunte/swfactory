@@ -14,6 +14,10 @@ It runs a repository's code and commands on your machine with your permissions, 
 
 Start with the [quickstart](docs/quickstart.md). A user interface can follow a task through [status files, an event log and a record of what each agent is doing](docs/status.md).
 
+## Models
+
+`init` asks which model each tier uses, and `factory.config.json` keeps the answer: `"models": {"strong": "opus", "standard": "sonnet"}`. `strong` is the builder, the security reviewer and the approver; `standard` is the spec writer, the code reviewer and the UI reviewer. A stronger model uses more of your plan's allowance, and a weaker one is likelier to miss things.
+
 ## Auto-merge (experimental)
 
 Auto-merge has had little use on real repositories, and its rules may change.

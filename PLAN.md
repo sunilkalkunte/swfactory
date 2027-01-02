@@ -316,7 +316,7 @@ Each part is one pull request.
 | --- | --- | --- | --- | --- |
 | 3b.10 Guard the default branch | Moved into 3c.5 | | | |
 | 3b.11 Python 3.9 and macOS | `ci.yml`, `README.md` | 3.9 is stated as the minimum; separate jobs for it and for macOS pass | Medium | 3b.2 |
-| 3b.12 Choose models | `init.py`, `init` skill, `README.md` | `init` asks and explains the effect on usage; a test for each answer | Low | |
+| 3b.12 Choose models (done) | `init.py`, `init` skill, `README.md` | `init` asks and explains the effect on usage; a test for each answer | Low | |
 | 3b.13 Code scanning, lint and types | CodeQL, Dependabot, lint and type config | All pass, with no reformatting; scanning is a job of its own | Medium | |
 | 3b.14 Community files and a sample run | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, issue and pull request templates, `CODEOWNERS`, `.gitattributes`, `.editorconfig`, `.pre-commit-config.yaml`, `.gitleaks.toml` | Each exists or is deferred on purpose | Low | |
 
