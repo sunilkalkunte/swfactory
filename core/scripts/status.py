@@ -89,7 +89,7 @@ def build(root, feature, state=None):
     given = state
     if state is None:
         if not spec:
-            state = phase["state"]
+            state = phase.get("state") or "drafting"
         elif started and started.get("merged"):
             state = "merged"
         elif not started:
@@ -108,13 +108,20 @@ def build(root, feature, state=None):
         held = None
     if held:
         state = "needs_human"
-    waiting = state == "needs_human"
-    stopped_at = (held or {}).get("stopped_at") or (result or {}).get("stopped_at")
+    waiting = state in ("needs_human", "needs_answers")
+    if state in ("needs_answers", "stopped"):
+        stopped_at = "spec"
+    elif waiting:
+        stopped_at = (held or {}).get("stopped_at") or (result or {}).get("stopped_at")
+    else:
+        stopped_at = None
     refusal = phase.get("merge_refusal")
     merged = (started or {}).get("merged")
     outcome = (started or {}).get("outcome")
     # A result saved before reasons had codes has none.
     codes = [held["code"]] if held else []
+    if state == "needs_answers":
+        codes = phase.get("codes") or []
     if result and result["result"] != "would merge":
         codes = (result.get("codes") or ["unrecorded"]) + codes
     updated = now()
@@ -133,7 +140,7 @@ def build(root, feature, state=None):
         "verdicts": verdicts,
         "changed_lines": current.get("changed_lines") if current else None,
         "reasons": [fixed_reason(reason) for reason in result["reasons"]] if result else [],
-        "stopped_at": stopped_at if waiting else None,
+        "stopped_at": stopped_at,
         "reason_codes": list(dict.fromkeys(codes or ["unrecorded"])) if waiting else [],
         "failure": None,
         "outcome": {"result": outcome["result"], "at": outcome["at"]} if merged and outcome else None,

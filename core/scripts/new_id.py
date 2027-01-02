@@ -9,7 +9,8 @@ writing its spec. A number that ends up unused is not given out again. Exit code
 import re
 import sys
 
-from common import FactoryError, main_root
+from common import FactoryError, main_root, write_json
+from status import record
 
 
 def new_id(root, slug):
@@ -29,7 +30,15 @@ def new_id(root, slug):
             used.append(int(last.read_text()))
         number = max(used, default=0) + 1
         last.write_text(f"{number}\n")
-    return f"{number:03d}-{slug}"
+    feature = f"{number:03d}-{slug}"
+    # Outside the lock above: record() takes the same one, and would wait for it for ever.
+    try:
+        (factory / feature).mkdir(exist_ok=True)
+        write_json(factory / feature / "phase.json", {"state": "drafting"})
+        record(root, feature, "draft_started", "session")
+    except OSError as error:  # only the display depends on it; the id is given out either way
+        print(f"swfactory could not update the status of {feature}: {type(error).__name__}", file=sys.stderr)
+    return feature
 
 
 def main(argv):

@@ -40,7 +40,7 @@ Both carry a `version`, now `2`. It changes if a field or a fixed value is added
 | `merged` | The pull request was merged, by auto-merge or by a person. For a person's merge, `run.json` keeps who approved that commit on GitHub, when it could be read | [example](examples/status/merged.json) |
 | `stopped` | The task was closed and will not be built | [example](examples/status/stopped.json) |
 
-`drafting`, `needs_answers`, `approving` and `stopped` are in the format but nothing sets them yet.
+`approving` is in the format but nothing sets it yet. `stopped` is set only when a person closes a task that waits on a split; there is no command yet that stops a build.
 
 An [example event log](examples/events.jsonl) is also given.
 
@@ -51,7 +51,7 @@ An [example event log](examples/events.jsonl) is also given.
 | `title` | The first heading of the spec, or null |
 | `state_since` | When `state` last changed. For a version 1 file rewritten in the same state, its last write, which is approximate |
 | `max_rounds` | The round limit that applies |
-| `stopped_at` | With `needs_human`, where the task got to |
+| `stopped_at` | With `needs_human`, `needs_answers` or `stopped`, where the task got to |
 | `reason_codes` | Fixed codes from [the schema](../core/status.schema.json). With `needs_human`, never empty: `unrecorded` for a result saved before version 2 |
 | `failure` | An agent failure or rate limit. Nothing sets it yet |
 | `outcome` | What a person said of a merged change, and when |
@@ -64,7 +64,7 @@ An [example event log](examples/events.jsonl) is also given.
 - **While the builder is fixing findings, the state stays `reviewing` or `checks_failed`** until the next checks start.
 - **If opening the pull request fails**, the state is `needs_human` with the code `pull_request_failed` and a `pull_request` event whose result is `failed`. `reasons` can be empty: the error text is shown in the session only, as it can hold a token.
 - **If the gate cannot run**, the state is `needs_human` with the code `gate_error`. Both are kept until the gate runs again, a pull request opens or a new commit is made.
-- **There is no state before the spec is written**, and none for stopped tasks yet.
+- **Before the spec is written**, `title` and `risk` are null. A session that is closed while drafting or while asking leaves `drafting` or `needs_answers`; compare `state_since` with the time now. `needs_answers` does not hold the questions.
 - **A merge by a person is recorded later.** The task stays `would_merge` or `needs_human` until `/swfactory:new`, a build start or `scripts/sync.py` asks GitHub. The `merge` event has the actor `person`, and its `time` is when it was recorded, not when it was merged; that is `merged_at`. It is recorded only if the pull request's head is the commit the gate decided on. A merge made without a pull request is not recorded, nor is one whose pull request changed after the review, for example with GitHub's "Update branch".
 - **A `merge` event with the result `not merged`** leaves the state `would_merge`. Its `reasons` are fixed codes; the full text is shown in the session only.
 - **`merge` events carry `risk` and `changed_lines`.** The lines are production code only, so a change to tests or docs shows 0.
