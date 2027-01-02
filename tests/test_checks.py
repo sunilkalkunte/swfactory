@@ -41,6 +41,12 @@ class Run(RepoTest):
         saved = json.loads((self.run_dir / "round-1" / "checks.json").read_text())
         self.assertEqual((saved["sha"], saved["passed"]), (sha, True))
 
+    def test_the_saved_diff_keeps_a_lone_carriage_return(self):
+        self.start()
+        self.build("app/feature.py", "A = 'x\ry'\n")
+        self.assertEqual(self.check().returncode, 0)
+        self.assertIn(b"+A = 'x\ry'\n", (self.run_dir / "round-1" / "diff.patch").read_bytes())
+
     def test_a_failing_command_fails(self):
         self.start()
         self.build("broken", "x\n")

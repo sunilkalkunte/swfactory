@@ -8,6 +8,8 @@ from helpers import ROOT, SPEC, RepoTest
 from test_status import EVENT, STATUS, problems
 
 SCRIPTS = ROOT / "plugin" / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+from common import spec_risk  # noqa: E402
 
 # A GitHub that keeps its answers in files beside the log, and merges by squashing the branch into a bare origin.
 GH = r'''#!/bin/sh
@@ -296,6 +298,11 @@ class Refuses(MergeTest):
 
     def test_high_risk(self):
         self.assertNotMerged("does not say risk: low", risk="high")
+
+    def test_status_reads_the_risk_from_the_frontmatter_only(self):
+        self.assertIsNone(spec_risk("---\nstatus: draft\n---\nrisk: low\n"))
+        self.assertIsNone(spec_risk("---\nrisk: low\nrisk: high\n---\n"))
+        self.assertEqual(spec_risk("---\nrisk: high\n---\nrisk: low\n"), "high")
 
     def test_a_low_risk_line_in_the_body_does_not_count(self):
         self.assertNotMerged("does not say risk: low", risk="high", body="\n## Notes\n\nrisk: low\n")

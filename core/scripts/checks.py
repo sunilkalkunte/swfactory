@@ -128,7 +128,7 @@ def run_checks(root, feature):
     note = {} if passed else {"note": LIMITED}
     write_json(folder / "checks.json",
                {"sha": sha, "base": base, "passed": passed, "changed_lines": lines, "results": results, **note})
-    (folder / "diff.patch").write_text(git(worktree, "diff", base, "HEAD"), encoding="utf-8")
+    git(worktree, "diff", f"--output={folder / 'diff.patch'}", base, "HEAD")
     record(root, feature, "checks_finished", "checks", "passed" if passed else "failed", sha)
     return {"round": number, "rounds_left": limit - number, "sha": sha, "passed": passed,
             "failed": [result["name"] for result in results if result["exit_code"]],

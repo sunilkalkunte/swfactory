@@ -149,6 +149,29 @@ class Guard(GuardTest):
         self.assertAllowed("Bash", cwd=self.temp, command="git push")
 
 
+class HooksFromInlineCode(GuardTest):
+    def test_running_or_loading_a_hook_is_blocked(self):
+        for code in ("import save_verdict", "from record_approval import main", "import json, note_spec",
+                     "import importlib; importlib.import_module('save_verdict')",
+                     "__import__('record_outcome')", "import runpy; runpy.run_path('x/save_verdict.py')",
+                     "import subprocess; subprocess.run(['python3', 'x/record_approval.py'])",
+                     "import os; os.system('python3 x/save_verdict.py')",
+                     "exec(open('x/note_activity.py').read())"):
+            self.assertBlocked("Bash", command=f'python3 -c "{code}"')
+        for command in ('python3 -c "$(cat x/save_verdict.py)"', 'python3 -c "$(<x/save_verdict.py)"',
+                        'python3 -c "`cat x/save_verdict.py`"', 'python3 <<< "$(head -n 99 x/record_approval.py)"',
+                        "python3 -c \"import asyncio; asyncio.create_subprocess_exec('python3', 'save_verdict.py')\"",
+                        "python3 - <<'PY'\nfrom x import (\n    save_verdict)\nPY"):
+            self.assertBlocked("Bash", command=command)
+        self.assertBlocked("Bash", command="node -e \"require('child_process').execSync('python3 save_verdict.py')\"")
+
+    def test_only_naming_a_hook_is_allowed(self):
+        edit = ("python3 - <<'PY'\nfrom pathlib import Path\np = Path('docs/gaps.md')\n"
+                "p.write_text(p.read_text().replace('old', 'Both run `save_verdict.py`.'))\nPY")
+        for command in (edit, "python3 -c \"print('record_approval.py')\""):
+            self.assertAllowed("Bash", command=command)
+
+
 class MergeFromAScript(GuardTest):
     MERGES = {"m.py": "import subprocess\nsubprocess.run(['gh', 'pr', 'merge', '1'])\n",
               "m.sh": "#!/bin/sh\ngh pr merge 1 --squash\n",

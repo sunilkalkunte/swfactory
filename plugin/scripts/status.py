@@ -4,12 +4,11 @@ Only scripts and hooks write them, through record(). The gate never reads them. 
 output, error text or reviewers' prose, and a failure here never changes what a script decides.
 """
 import json
-import re
 import sys
 from datetime import datetime, timezone
 
 from approvals import approval_problem
-from common import (CONFIG, fixed_reason, load_config, low_risk, parse_verdict, read_json, rounds, run_dir, spec_status,
+from common import (CONFIG, fixed_reason, load_config, spec_risk, parse_verdict, read_json, rounds, run_dir, spec_status,
                     worktrees, write_json)
 
 VERSION = 1
@@ -91,12 +90,11 @@ def build(root, feature, state=None):
         else:
             state = "reviewing" if checks["passed"] else "checks_failed"
 
-    risk = re.search(r"^risk:\s*(low|high)\s*$", spec, re.MULTILINE)
     return {
         "version": VERSION,
         "id": feature,
         "state": state,
-        "risk": risk.group(1) if risk else None,
+        "risk": spec_risk(spec),
         "round": number,
         "branch": f"factory/{feature}" if started else None,
         "commit": commit,
@@ -125,10 +123,7 @@ def write(root, feature, action, actor, result, commit, state, reasons, merged_a
                  "model": configured_model(root, run, actor), "commit": commit or status["commit"],
                  "action": action, "result": result}
         if action == "merge":
-            # "low" only where the merge rule reads it as low.
-            low = low_risk((run / "spec.md").read_text(encoding="utf-8"))
-            event.update(risk="low" if low else "high" if status["risk"] == "high" else None,
-                         changed_lines=status["changed_lines"], reasons=list(reasons))
+            event.update(risk=status["risk"], changed_lines=status["changed_lines"], reasons=list(reasons))
             if merged_at:
                 event["merged_at"] = merged_at
         # Reviewers finish together, so the file is rebuilt and both are written while the lock is held.

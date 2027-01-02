@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1
+
+- The saved diff is exactly what git writes. A lone carriage return was turned into a newline.
+- `status.json` reads the risk from the spec's frontmatter, as the merge rule does.
+- The guard no longer blocks inline code that only names a hook script. It still blocks inline code that imports one, or names one and can run or load code.
+
 ## 0.7.0
 
 - The record of a merge now keeps when GitHub says the pull request was merged, for auto-merges and for merges you make yourself. Merges recorded before this have no such time.
